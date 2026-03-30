@@ -19,6 +19,7 @@ import 'services/ui_tree_service.dart';
 import 'services/update_service.dart';
 import 'services/simctl_service.dart';
 import 'services/idb_service.dart';
+import 'services/ui_state_service.dart';
 import 'core/constants.dart';
 import 'app.dart';
 
@@ -37,6 +38,7 @@ late final AiToolSetupService aiToolSetupService;
 late final AutoSetupService autoSetupService;
 late final UpdateService updateService;
 late final ScrcpyStreamService scrcpyStreamService;
+late final UiStateService uiStateService;
 bool mediaKitAvailable = false;
 
 Future<void> main() async {
@@ -63,6 +65,7 @@ Future<void> main() async {
 
   // Initialize logging first — everything else can log errors to it
   logService = LogService();
+  uiStateService = UiStateService();
 
   // Initialize core services with safe defaults
   adbService = AdbService();
@@ -76,7 +79,8 @@ Future<void> main() async {
     simctlAvail = await simctlService.isAvailable;
     idbAvail = await idbService.isAvailable;
   } catch (e) {
-    logService.addLine('hub', 'iOS tool check failed: $e', level: LogLevel.warning);
+    logService.addLine('hub', 'iOS tool check failed: $e',
+        level: LogLevel.warning);
   }
 
   deviceManager = DeviceManager(
@@ -122,7 +126,8 @@ Future<void> main() async {
   updateService = UpdateService(logService);
 
   // Start API server — try the configured port, then try next 4 ports
-  apiServer = ApiServer(deviceManager, screenshotService, uiTreeService, actionService, testRunnerService, recordingService);
+  apiServer = ApiServer(deviceManager, screenshotService, uiTreeService,
+      actionService, testRunnerService, recordingService);
   bool serverStarted = false;
   for (int attempt = 0; attempt < 5; attempt++) {
     final port = ApiConstants.port + attempt;
@@ -133,7 +138,9 @@ Future<void> main() async {
       break;
     } catch (e) {
       if (attempt == 0) {
-        logService.addLine('hub', 'Port ${ApiConstants.port} in use — trying alternatives...', level: LogLevel.warning);
+        logService.addLine(
+            'hub', 'Port ${ApiConstants.port} in use — trying alternatives...',
+            level: LogLevel.warning);
       }
       if (attempt < 4) {
         await Future.delayed(const Duration(milliseconds: 200));
@@ -141,7 +148,9 @@ Future<void> main() async {
     }
   }
   if (!serverStarted) {
-    logService.addLine('hub', 'Could not bind to any port (tried ${ApiConstants.port}-${ApiConstants.port + 4}) — close other OpenMob instances and restart', level: LogLevel.error);
+    logService.addLine('hub',
+        'Could not bind to any port (tried ${ApiConstants.port}-${ApiConstants.port + 4}) — close other OpenMob instances and restart',
+        level: LogLevel.error);
   }
 
   // Clean up child processes when the app window closes
@@ -163,7 +172,8 @@ Future<void> _initBackground() async {
       try {
         await deviceManager.refreshDevices();
       } catch (e) {
-        logService.addLine('hub', 'Initial device scan failed: $e', level: LogLevel.warning);
+        logService.addLine('hub', 'Initial device scan failed: $e',
+            level: LogLevel.warning);
       }
     }(),
     // Auto-setup — installs missing tools, configures AI tools
@@ -171,7 +181,8 @@ Future<void> _initBackground() async {
       try {
         await autoSetupService.runAutoSetup();
       } catch (e) {
-        logService.addLine('hub', 'Auto-setup failed: $e', level: LogLevel.warning);
+        logService.addLine('hub', 'Auto-setup failed: $e',
+            level: LogLevel.warning);
       }
     }(),
     // Update check — non-blocking

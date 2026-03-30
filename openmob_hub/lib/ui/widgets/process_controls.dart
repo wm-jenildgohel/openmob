@@ -12,30 +12,61 @@ class ProcessControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-            child: _ProcessCard(
-          title: 'MCP Server',
-          subtitle: 'Device tools for AI agents',
-          icon: Iconsax.cpu_charge,
-          stream: processManager.mcpStatus$,
-          onStart: () => processManager.startMcp(),
-          onStop: () => processManager.stopMcp(),
-          onRestart: () => processManager.restartMcp(),
-        )),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _ProcessCard(
-          title: 'AiBridge',
-          subtitle: 'AI Agent Bridge',
-          icon: Iconsax.command_square,
-          stream: processManager.bridgeStatus$,
-          onStart: () => _showAgentPicker(context),
-          onStop: () => processManager.stopBridge(),
-          isOptional: true,
-        )),
+        const Row(
+          children: [
+            Icon(Iconsax.status_up, size: 18, color: ResColors.textSecondary),
+            SizedBox(width: 8),
+            Text(
+              'Runtime Services',
+              style: TextStyle(
+                color: ResColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Start the control plane first, then launch bridge access when you need an AI agent attached.',
+          style: TextStyle(
+            color: ResColors.textMuted,
+            fontSize: 12,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _ProcessCard(
+                title: 'MCP Server',
+                subtitle: 'Primary device tool runtime',
+                icon: Iconsax.cpu_charge,
+                stream: processManager.mcpStatus$,
+                onStart: () => processManager.startMcp(),
+                onStop: () => processManager.stopMcp(),
+                onRestart: () => processManager.restartMcp(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _ProcessCard(
+                title: 'AiBridge',
+                subtitle: 'Optional interactive agent bridge',
+                icon: Iconsax.command_square,
+                stream: processManager.bridgeStatus$,
+                onStart: () => _showAgentPicker(context),
+                onStop: () => processManager.stopBridge(),
+                isOptional: true,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -113,15 +144,24 @@ class _ProcessCard extends StatelessWidget {
         };
 
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: ResColors.cardBg,
-            borderRadius: BorderRadius.circular(12),
+            color: isRunning ? ResColors.cardHighlight : ResColors.cardBg,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isRunning
-                  ? ResColors.accent.withValues(alpha: 0.3)
+                  ? ResColors.accent.withValues(alpha: 0.4)
                   : ResColors.cardBorder,
             ),
+            boxShadow: isRunning
+                ? const [
+                    BoxShadow(
+                      color: ResColors.accentGlow,
+                      blurRadius: 20,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,19 +169,18 @@ class _ProcessCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 36,
-                    height: 36,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
                       color: isRunning
                           ? ResColors.accentSoft
                           : ResColors.bgSurface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(icon,
-                        size: 18,
-                        color: isRunning
-                            ? ResColors.accent
-                            : ResColors.textMuted),
+                        size: 20,
+                        color:
+                            isRunning ? ResColors.accent : ResColors.textMuted),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -153,7 +192,7 @@ class _ProcessCard extends StatelessWidget {
                             Text(title,
                                 style: const TextStyle(
                                   color: ResColors.textPrimary,
-                                  fontSize: 14,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                 )),
                             if (isOptional) ...[
@@ -162,15 +201,18 @@ class _ProcessCard extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 6, vertical: 1),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(4),
-                                  border:
-                                      Border.all(color: ResColors.border),
+                                  borderRadius: BorderRadius.circular(999),
+                                  color: ResColors.ctaSoft,
+                                  border: Border.all(
+                                    color:
+                                        ResColors.cta.withValues(alpha: 0.35),
+                                  ),
                                 ),
                                 child: const Text('Optional',
                                     style: TextStyle(
-                                      color: ResColors.textMuted,
+                                      color: ResColors.cta,
                                       fontSize: 9,
-                                      fontWeight: FontWeight.w500,
+                                      fontWeight: FontWeight.w700,
                                     )),
                               ),
                             ],
@@ -180,7 +222,7 @@ class _ProcessCard extends StatelessWidget {
                         Text(subtitle,
                             style: const TextStyle(
                               color: ResColors.textMuted,
-                              fontSize: 11,
+                              fontSize: 12,
                             )),
                       ],
                     ),
@@ -192,7 +234,7 @@ class _ProcessCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               // Status text
               Text(
                 switch (info.status) {
@@ -204,13 +246,15 @@ class _ProcessCard extends StatelessWidget {
                 style: TextStyle(
                     color: statusColor,
                     fontSize: 12,
-                    fontWeight: FontWeight.w500),
+                    fontWeight: FontWeight.w700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               // Action buttons
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   _ActionButton(
                     label: 'Start',
@@ -218,14 +262,12 @@ class _ProcessCard extends StatelessWidget {
                     onPressed: (isRunning || isStarting) ? null : onStart,
                     isPrimary: true,
                   ),
-                  const SizedBox(width: 8),
                   _ActionButton(
                     label: 'Stop',
                     icon: Iconsax.stop,
                     onPressed: (isRunning || isError) ? onStop : null,
                   ),
                   if (onRestart != null) ...[
-                    const SizedBox(width: 8),
                     _ActionButton(
                       label: 'Restart',
                       icon: Iconsax.refresh,

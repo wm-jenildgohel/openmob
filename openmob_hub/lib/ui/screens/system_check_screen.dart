@@ -13,26 +13,37 @@ import '../widgets/tool_status_card.dart';
 class SystemCheckScreen extends StatelessWidget {
   const SystemCheckScreen({super.key});
 
+  static final Uri _releasesUri =
+      Uri.parse('https://github.com/wm-jenildgohel/openmob/releases');
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('System Check', style: textTheme.headlineSmall),
-                  const SizedBox(height: 4),
-                  Text('Check if everything is set up correctly', style: textTheme.bodyMedium),
-                ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('System Check', style: textTheme.headlineSmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Validate local runtimes, installation health, and AI tool wiring from one desktop-grade control surface.',
+                      style: textTheme.bodyMedium,
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
               OutlinedButton.icon(
                 onPressed: () => autoSetupService.runAutoSetup(),
                 icon: const Icon(Iconsax.magic_star, size: 16),
@@ -50,13 +61,73 @@ class SystemCheckScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
+          _buildOverviewStrip(context),
+          const SizedBox(height: 24),
           _buildUpdateSection(context),
           const SizedBox(height: 32),
-          _buildToolsSection(context),
+          _DesktopSection(
+            title: 'Runtime Dependencies',
+            subtitle: 'Core binaries and optional services that power the Hub.',
+            child: _buildToolsSection(context),
+          ),
           const SizedBox(height: 32),
-          _buildAiToolsSection(context),
+          _DesktopSection(
+            title: 'AI Tool Integration',
+            subtitle: 'Desktop and CLI clients that can be wired to OpenMob.',
+            child: _buildAiToolsSection(context),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildOverviewStrip(BuildContext context) {
+    return ValueStreamBuilder<List<ToolStatus>>(
+      stream: systemCheckService.tools$,
+      builder: (context, tools, _) {
+        final ready = tools.where((t) => t.available).length;
+        final total = tools.length;
+
+        return ValueStreamBuilder<List<AiTool>>(
+          stream: aiToolSetupService.tools$,
+          builder: (context, aiTools, _) {
+            final configured = aiTools.where((t) => t.configured).length;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 240,
+                  child: _OverviewCard(
+                    icon: Iconsax.cpu_charge,
+                    label: 'Runtime Ready',
+                    value: total == 0 ? 'Checking' : '$ready / $total',
+                    tint: ResColors.accent,
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  child: _OverviewCard(
+                    icon: Iconsax.command_square,
+                    label: 'AI Tools',
+                    value: '${configured} configured',
+                    tint: ResColors.connected,
+                  ),
+                ),
+                const SizedBox(
+                  width: 240,
+                  child: _OverviewCard(
+                    icon: Iconsax.flash_circle,
+                    label: 'Mode',
+                    value: 'Desktop Control',
+                    tint: ResColors.cta,
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -127,14 +198,16 @@ class SystemCheckScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(statusText, style: textTheme.titleSmall?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w600,
-                        )),
+                        Text(statusText,
+                            style: textTheme.titleSmall?.copyWith(
+                              color: statusColor,
+                              fontWeight: FontWeight.w600,
+                            )),
                         const SizedBox(height: 2),
-                        Text(subtitle, style: textTheme.bodySmall?.copyWith(
-                          color: ResColors.textSecondary,
-                        )),
+                        Text(subtitle,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: ResColors.textSecondary,
+                            )),
                       ],
                     ),
                   ),
@@ -151,21 +224,48 @@ class SystemCheckScreen extends StatelessWidget {
                       ),
                     const SizedBox(width: 8),
                     OutlinedButton(
-                      onPressed: () => launchUrl(
-                        Uri.parse('https://github.com/wm-jenildgohel/openmob/releases'),
-                      ),
+                      onPressed: () async {
+                        try {
+                          final launched = await launchUrl(
+                            _releasesUri,
+                            mode: LaunchMode.externalApplication,
+                          );
+                          if (!launched && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not open the release page',
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not open the release page',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      },
                       child: const Text('View Release'),
                     ),
                   ],
-                  if (info.status == UpdateStatus.upToDate || info.status == UpdateStatus.error)
+                  if (info.status == UpdateStatus.upToDate ||
+                      info.status == UpdateStatus.error)
                     TextButton.icon(
                       onPressed: () => updateService.checkForUpdate(),
                       icon: const Icon(Iconsax.refresh, size: 16),
                       label: const Text('Check Again'),
                     ),
-                  if (info.status == UpdateStatus.idle || info.status == UpdateStatus.checking)
+                  if (info.status == UpdateStatus.idle ||
+                      info.status == UpdateStatus.checking)
                     const SizedBox(
-                      width: 20, height: 20,
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                 ],
@@ -178,7 +278,9 @@ class SystemCheckScreen extends StatelessWidget {
                   color: ResColors.accent,
                 ),
               ],
-              if (info.status == UpdateStatus.available && info.releaseNotes != null && info.releaseNotes!.isNotEmpty) ...[
+              if (info.status == UpdateStatus.available &&
+                  info.releaseNotes != null &&
+                  info.releaseNotes!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -189,10 +291,11 @@ class SystemCheckScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('What\'s new:', style: textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: ResColors.textPrimary,
-                      )),
+                      Text('What\'s new:',
+                          style: textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: ResColors.textPrimary,
+                          )),
                       const SizedBox(height: 4),
                       Text(
                         info.releaseNotes!.length > 300
@@ -227,29 +330,35 @@ class SystemCheckScreen extends StatelessWidget {
         final total = tools.length;
 
         const requiredNames = {'ADB', 'MCP Server'};
-        final required = tools.where((t) => requiredNames.contains(t.name)).toList();
-        final optional = tools.where((t) => !requiredNames.contains(t.name)).toList();
+        final required =
+            tools.where((t) => requiredNames.contains(t.name)).toList();
+        final optional =
+            tools.where((t) => !requiredNames.contains(t.name)).toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Iconsax.cpu, size: 18, color: ResColors.textSecondary),
-                const SizedBox(width: 8),
+                const Icon(Iconsax.cpu,
+                    size: 18, color: ResColors.textSecondary),
                 Text('Required Software', style: textTheme.titleMedium),
-                const SizedBox(width: 12),
                 _StatusBadge(
                   text: '$available of $total ready',
-                  color: available == total ? ResColors.accent : ResColors.warning,
+                  color:
+                      available == total ? ResColors.accent : ResColors.warning,
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Text('REQUIRED', style: textTheme.titleSmall?.copyWith(
-              letterSpacing: 1.0,
-              fontSize: 11,
-            )),
+            const SizedBox(height: 18),
+            Text('REQUIRED',
+                style: textTheme.titleSmall?.copyWith(
+                  letterSpacing: 1.0,
+                  fontSize: 11,
+                )),
             const SizedBox(height: 8),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -257,19 +366,22 @@ class SystemCheckScreen extends StatelessWidget {
                 return Wrap(
                   spacing: 12,
                   runSpacing: 12,
-                  children: required.map((t) => SizedBox(
-                    width: cardWidth,
-                    child: ToolStatusCard(tool: t),
-                  )).toList(),
+                  children: required
+                      .map((t) => SizedBox(
+                            width: cardWidth,
+                            child: ToolStatusCard(tool: t),
+                          ))
+                      .toList(),
                 );
               },
             ),
             if (optional.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('OPTIONAL', style: textTheme.titleSmall?.copyWith(
-                letterSpacing: 1.0,
-                fontSize: 11,
-              )),
+              const SizedBox(height: 24),
+              Text('OPTIONAL',
+                  style: textTheme.titleSmall?.copyWith(
+                    letterSpacing: 1.0,
+                    fontSize: 11,
+                  )),
               const SizedBox(height: 8),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -277,10 +389,12 @@ class SystemCheckScreen extends StatelessWidget {
                   return Wrap(
                     spacing: 12,
                     runSpacing: 12,
-                    children: optional.map((t) => SizedBox(
-                      width: cardWidth,
-                      child: ToolStatusCard(tool: t),
-                    )).toList(),
+                    children: optional
+                        .map((t) => SizedBox(
+                              width: cardWidth,
+                              child: ToolStatusCard(tool: t),
+                            ))
+                        .toList(),
                   );
                 },
               ),
@@ -306,66 +420,180 @@ class SystemCheckScreen extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(Iconsax.cpu_charge, size: 18, color: ResColors.textSecondary),
-                const SizedBox(width: 8),
+                const Icon(Iconsax.cpu_charge,
+                    size: 18, color: ResColors.textSecondary),
                 Text('AI Tools', style: textTheme.titleMedium),
-                const SizedBox(width: 12),
                 _StatusBadge(
-                  text: '$configured/${detected.length} configured',
-                  color: configured == detected.length ? ResColors.accent : ResColors.warning,
+                  text: '$configured/${tools.length} configured',
+                  color: configured == tools.length
+                      ? ResColors.accent
+                      : ResColors.warning,
                 ),
-                const Spacer(),
                 OutlinedButton.icon(
                   onPressed: () async {
                     await aiToolSetupService.installSkillFiles();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Skills installed to Claude Code, Windsurf, Codex, Gemini, and global')),
+                        const SnackBar(
+                            content: Text(
+                                'Skills installed to Claude Code, Windsurf, Codex, Gemini, and global')),
                       );
                     }
                   },
                   icon: const Icon(Iconsax.document_code, size: 16),
                   label: const Text('Install Skills'),
                 ),
-                const SizedBox(width: 8),
-                if (unconfigured.isNotEmpty)
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await aiToolSetupService.installAll();
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Configured ${unconfigured.length} AI tool${unconfigured.length > 1 ? "s" : ""}')),
-                        );
-                      }
-                    },
-                    icon: const Icon(Iconsax.magic_star, size: 16),
-                    label: const Text('Setup All'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ResColors.accent,
-                      foregroundColor: ResColors.textOnAccent,
-                    ),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    await aiToolSetupService.installAll();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            content: Text(
+                                'Configured ${tools.length} AI tools and refreshed skills')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Iconsax.magic_star, size: 16),
+                  label: Text(
+                      unconfigured.isNotEmpty ? 'Setup All' : 'Refresh All'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: ResColors.accent,
+                    foregroundColor: ResColors.textOnAccent,
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             LayoutBuilder(
               builder: (context, constraints) {
                 final cardWidth = (constraints.maxWidth - 12) / 2;
                 return Wrap(
                   spacing: 12,
                   runSpacing: 12,
-                  children: tools.map((t) => SizedBox(
-                    width: cardWidth,
-                    child: _AiToolCard(tool: t),
-                  )).toList(),
+                  children: tools
+                      .map((t) => SizedBox(
+                            width: cardWidth,
+                            child: _AiToolCard(tool: t),
+                          ))
+                      .toList(),
                 );
               },
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _DesktopSection extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Widget child;
+
+  const _DesktopSection({
+    required this.title,
+    required this.subtitle,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: ResColors.cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: ResColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 18),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _OverviewCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color tint;
+
+  const _OverviewCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ResColors.cardBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ResColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: tint),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: ResColors.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: ResColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -386,7 +614,8 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+        style:
+            TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -449,48 +678,70 @@ class _AiToolCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (tool.detected && !tool.configured && !tool.installing)
+              if (!tool.installing)
                 GestureDetector(
                   onTap: () => _handleSetup(),
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: ResColors.accent,
+                        color: tool.configured
+                            ? ResColors.bgSurface
+                            : ResColors.accent,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('Setup', style: TextStyle(
-                        color: ResColors.textOnAccent,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      )),
+                      child:
+                          Text(tool.configured ? 'Re-configure' : 'Configure',
+                              style: TextStyle(
+                                color: tool.configured
+                                    ? ResColors.textSecondary
+                                    : ResColors.textOnAccent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              )),
                     ),
                   ),
                 ),
-              if (tool.detected && tool.configured)
+              if (_supportsSkillInstall(tool.name) && !tool.installing) ...[
+                const SizedBox(width: 6),
                 GestureDetector(
-                  onTap: () => _handleSetup(),
+                  onTap: () => _handleSkillInstall(),
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: ResColors.bgSurface,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('Re-configure', style: TextStyle(
-                        color: ResColors.textSecondary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      )),
+                      child: const Text('Install Skill',
+                          style: TextStyle(
+                            color: ResColors.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          )),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
           Text(statusText, style: TextStyle(color: statusColor, fontSize: 12)),
+          if (tool.configPath != null) ...[
+            const SizedBox(height: 6),
+            SelectableText(
+              tool.configPath!,
+              maxLines: 2,
+              style: const TextStyle(
+                color: ResColors.textMuted,
+                fontSize: 11,
+              ),
+            ),
+          ],
           if (tool.installing) ...[
             const SizedBox(height: 6),
             const LinearProgressIndicator(),
@@ -502,15 +753,33 @@ class _AiToolCard extends StatelessWidget {
 
   Future<void> _handleSetup() async {
     switch (tool.name) {
-      case 'Cursor': await aiToolSetupService.installCursor();
-      case 'Claude Desktop': await aiToolSetupService.installClaudeDesktop();
-      case 'Claude Code': await aiToolSetupService.installClaudeCode();
-      case 'VS Code': await aiToolSetupService.installVSCode();
-      case 'Windsurf': await aiToolSetupService.installWindsurf();
-      case 'Codex CLI': await aiToolSetupService.installCodexCli();
-      case 'Gemini CLI': await aiToolSetupService.installGeminiCli();
+      case 'Cursor':
+        await aiToolSetupService.installCursor();
+      case 'Claude Desktop':
+        await aiToolSetupService.installClaudeDesktop();
+      case 'Claude Code':
+        await aiToolSetupService.installClaudeCode();
+      case 'VS Code':
+        await aiToolSetupService.installVSCode();
+      case 'Windsurf':
+        await aiToolSetupService.installWindsurf();
+      case 'Codex CLI':
+        await aiToolSetupService.installCodexCli();
+      case 'Gemini CLI':
+        await aiToolSetupService.installGeminiCli();
     }
     // Re-detect to update UI state from disk
     await aiToolSetupService.detectAll();
+  }
+
+  Future<void> _handleSkillInstall() async {
+    await aiToolSetupService.installSkillForTool(tool.name);
+  }
+
+  bool _supportsSkillInstall(String toolName) {
+    return switch (toolName) {
+      'Claude Code' || 'Windsurf' || 'Codex CLI' || 'Gemini CLI' => true,
+      _ => false,
+    };
   }
 }

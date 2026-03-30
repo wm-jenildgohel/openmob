@@ -7,12 +7,19 @@ import '../../core/res_colors.dart';
 import '../../main.dart';
 import '../../services/log_service.dart';
 
-final _autoScroll = BehaviorSubject<bool>.seeded(true);
+final _autoScroll = BehaviorSubject<bool>.seeded(
+  uiStateService.getBool('logs.auto_scroll', true),
+);
 
 class LogViewer extends StatelessWidget {
   final String? filterSource;
+  final bool showHeader;
 
-  const LogViewer({super.key, this.filterSource});
+  const LogViewer({
+    super.key,
+    this.filterSource,
+    this.showHeader = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -21,66 +28,32 @@ class LogViewer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Text('Logs', style: textTheme.titleMedium),
-            const Spacer(),
-            // Auto-scroll toggle
-            ValueStreamBuilder<bool>(
-              stream: _autoScroll.stream,
-              builder: (context, isAutoScroll, child) {
-                return _AutoScrollToggle(
-                  enabled: isAutoScroll,
-                  onToggle: () => _autoScroll.add(!isAutoScroll),
-                );
-              },
-            ),
-            const SizedBox(width: 4),
-            ValueStreamBuilder<List<LogEntry>>(
-              stream: logService.logs$,
-              builder: (context, logs, child) {
-                return IconButton(
-                  icon: const Icon(Iconsax.copy, size: 18),
-                  tooltip: 'Copy logs',
-                  onPressed: logs.isEmpty
-                      ? null
-                      : () {
-                          final filtered = filterSource != null
-                              ? logs
-                                  .where((e) => e.source == filterSource)
-                                  .toList()
-                              : logs;
-                          final text = filtered.map((e) {
-                            final ts =
-                                '${e.timestamp.hour.toString().padLeft(2, '0')}:'
-                                '${e.timestamp.minute.toString().padLeft(2, '0')}:'
-                                '${e.timestamp.second.toString().padLeft(2, '0')}';
-                            return '[$ts] [${e.source}] ${e.message}';
-                          }).join('\n');
-                          Clipboard.setData(ClipboardData(text: text));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Logs copied to clipboard'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                        },
-                );
-              },
-            ),
-            IconButton(
-              icon: const Icon(Iconsax.trash, size: 18),
-              tooltip: 'Clear logs',
-              onPressed: () => logService.clear(),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
+        if (showHeader) ...[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Console', style: textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                filterSource == null
+                    ? 'Live runtime output across every active source.'
+                    : 'Showing only ${filterSource!.toUpperCase()} events.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: ResColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildHeaderActions(context),
+            ],
+          ),
+          const SizedBox(height: 14),
+        ],
         Expanded(
           child: Container(
             decoration: BoxDecoration(
               color: ResColors.logBg,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: ResColors.cardBorder),
             ),
             child: ValueStreamBuilder<List<LogEntry>>(
               stream: logService.logs$,
@@ -91,9 +64,39 @@ class LogViewer extends StatelessWidget {
 
                 if (filtered.isEmpty) {
                   return Center(
-                    child: Text(
-                      'No logs yet',
-                      style: TextStyle(color: ResColors.muted),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: ResColors.cardHighlight,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: ResColors.cardBorder),
+                          ),
+                          child: const Icon(
+                            Iconsax.document_text,
+                            color: ResColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'No log events available',
+                          style: TextStyle(
+                            color: ResColors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          filterSource == null
+                              ? 'Run a command or interact with the Hub to populate the console.'
+                              : 'This source filter is currently quiet.',
+                          style: const TextStyle(color: ResColors.muted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -108,70 +111,71 @@ class LogViewer extends StatelessWidget {
       ],
     );
   }
-}
 
-/// Auto-scroll toggle button with animated icon rotation.
-class _AutoScrollToggle extends StatefulWidget {
-  final bool enabled;
-  final VoidCallback onToggle;
-  const _AutoScrollToggle({required this.enabled, required this.onToggle});
+  Widget _buildHeaderActions(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        FilledButton.tonalIcon(
+          onPressed: () async {
+            final logs = logService.currentLogs;
+            final filtered = filterSource == null
+                ? logs
+                : logs.where((entry) => entry.source == filterSource).toList();
+            final text = _formatEntriesForClipboard(filtered);
 
-  @override
-  State<_AutoScrollToggle> createState() => _AutoScrollToggleState();
-}
-
-class _AutoScrollToggleState extends State<_AutoScrollToggle>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _iconController;
-
-  @override
-  void initState() {
-    super.initState();
-    _iconController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-      value: widget.enabled ? 1.0 : 0.0,
-    );
-  }
-
-  @override
-  void didUpdateWidget(_AutoScrollToggle oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.enabled != oldWidget.enabled) {
-      if (widget.enabled) {
-        _iconController.forward();
-      } else {
-        _iconController.reverse();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _iconController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      icon: AnimatedBuilder(
-        animation: _iconController,
-        builder: (context, child) {
-          return Transform.rotate(
-            angle: _iconController.value * 0.5,
-            child: Icon(
-              widget.enabled
-                  ? Iconsax.arrow_down
-                  : Iconsax.arrow_up,
-              size: 18,
-              color: widget.enabled ? ResColors.accent : ResColors.textMuted,
-            ),
-          );
-        },
-      ),
-      tooltip: widget.enabled ? 'Auto-scroll ON' : 'Auto-scroll OFF',
-      onPressed: widget.onToggle,
+            await Clipboard.setData(ClipboardData(text: text));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    filtered.isEmpty
+                        ? 'No visible logs to copy'
+                        : 'Copied ${filtered.length} visible log lines',
+                  ),
+                ),
+              );
+            }
+          },
+          icon: const Icon(Iconsax.copy, size: 16),
+          label: const Text('Copy Visible'),
+          style: FilledButton.styleFrom(
+            backgroundColor: ResColors.cardHighlight,
+            foregroundColor: ResColors.textPrimary,
+          ),
+        ),
+        ValueStreamBuilder<bool>(
+          stream: _autoScroll.stream,
+          builder: (context, isAutoScroll, child) {
+            return FilledButton.tonalIcon(
+              onPressed: () {
+                final next = !isAutoScroll;
+                _autoScroll.add(next);
+                uiStateService.setBool('logs.auto_scroll', next);
+              },
+              icon: Icon(
+                isAutoScroll ? Iconsax.arrow_down : Iconsax.arrow_up,
+                size: 16,
+              ),
+              label: Text(isAutoScroll ? 'Auto-follow' : 'Manual'),
+              style: FilledButton.styleFrom(
+                backgroundColor: isAutoScroll
+                    ? ResColors.accentSoft
+                    : ResColors.cardHighlight,
+                foregroundColor: isAutoScroll
+                    ? ResColors.accentBright
+                    : ResColors.textSecondary,
+              ),
+            );
+          },
+        ),
+        OutlinedButton.icon(
+          icon: const Icon(Iconsax.trash, size: 16),
+          label: const Text('Clear'),
+          onPressed: () => logService.clear(),
+        ),
+      ],
     );
   }
 }
@@ -189,14 +193,20 @@ class _LogListState extends State<_LogList> {
   final ScrollController _scrollController = ScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToLatest();
+    });
+  }
+
+  @override
   void didUpdateWidget(_LogList oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_autoScroll.value &&
         widget.entries.length != oldWidget.entries.length) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-        }
+        _scrollToLatest();
       });
     }
   }
@@ -214,7 +224,7 @@ class _LogListState extends State<_LogList> {
 
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(10),
       itemCount: reversed.length,
       itemBuilder: (context, index) {
         final entry = reversed[index];
@@ -250,31 +260,33 @@ class _LogListState extends State<_LogList> {
     };
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
       decoration: BoxDecoration(
         color: isEven
             ? Colors.transparent
             : ResColors.bgSurface.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(2),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '[$ts]',
-            style: TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              color: ResColors.logTimestamp,
+          SizedBox(
+            width: 72,
+            child: Text(
+              ts,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                color: ResColors.logTimestamp,
+              ),
             ),
           ),
-          const SizedBox(width: 6),
-          // Level badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            margin: const EdgeInsets.only(top: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: badgeColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: badgeColor.withValues(alpha: 0.3),
                 width: 0.5,
@@ -286,17 +298,17 @@ class _LogListState extends State<_LogList> {
                 fontSize: 9,
                 color: badgeColor,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+                letterSpacing: 0.6,
               ),
             ),
           ),
-          const SizedBox(width: 6),
-          // Source badge
+          const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            margin: const EdgeInsets.only(top: 1),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: sourceColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               entry.source,
@@ -307,7 +319,7 @@ class _LogListState extends State<_LogList> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               entry.message,
@@ -315,11 +327,28 @@ class _LogListState extends State<_LogList> {
                 fontFamily: 'monospace',
                 fontSize: 12,
                 color: messageColor,
+                height: 1.45,
               ),
+              softWrap: true,
             ),
           ),
         ],
       ),
     );
   }
+
+  void _scrollToLatest() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    }
+  }
+}
+
+String _formatEntriesForClipboard(List<LogEntry> entries) {
+  final ordered = entries.reversed.toList();
+  return ordered.map((entry) {
+    final ts = entry.timestamp.toIso8601String();
+    final level = entry.level.name.toUpperCase();
+    return '[$ts] [$level] [${entry.source}] ${entry.message}';
+  }).join('\n');
 }

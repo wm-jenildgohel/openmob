@@ -40,8 +40,7 @@ class AiToolSetupService {
   String get _cursorConfigPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.cursor\\mcp.json';
     }
     return '$home/.cursor/mcp.json';
@@ -109,16 +108,15 @@ class AiToolSetupService {
   String get _claudeCodeConfigPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.claude.json';
     }
     return '$home/.claude.json';
   }
 
   Future<AiTool> _detectClaudeCode() async {
-    final detected = _commandExists('claude') ||
-        File(_claudeCodeConfigPath).existsSync();
+    final detected =
+        _commandExists('claude') || File(_claudeCodeConfigPath).existsSync();
     final configured = detected && _hasOpenMobConfig(_claudeCodeConfigPath);
     return AiTool(
       name: 'Claude Code',
@@ -179,8 +177,7 @@ class AiToolSetupService {
   String get _windsurfConfigPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.codeium\\windsurf\\mcp_config.json';
     }
     return '$home/.codeium/windsurf/mcp_config.json';
@@ -189,8 +186,7 @@ class AiToolSetupService {
   String get _windsurfRulesDir {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.windsurf\\rules';
     }
     return '$home/.windsurf/rules';
@@ -222,8 +218,7 @@ class AiToolSetupService {
   String get _codexAgentsPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.codex\\AGENTS.md';
     }
     return '$home/.codex/AGENTS.md';
@@ -270,8 +265,7 @@ class AiToolSetupService {
   String get _geminiConfigPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.gemini\\settings.json';
     }
     return '$home/.gemini/settings.json';
@@ -280,8 +274,7 @@ class AiToolSetupService {
   String get _geminiInstructionsPath {
     final home = _homeDir;
     if (Platform.isWindows) {
-      final userProfile =
-          Platform.environment['USERPROFILE'] ?? '$home';
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
       return '$userProfile\\.gemini\\GEMINI.md';
     }
     return '$home/.gemini/GEMINI.md';
@@ -289,8 +282,7 @@ class AiToolSetupService {
 
   Future<AiTool> _detectGeminiCli() async {
     final configPath = _geminiConfigPath;
-    final detected =
-        _commandExists('gemini') || File(configPath).existsSync();
+    final detected = _commandExists('gemini') || File(configPath).existsSync();
     final configured = detected && _hasOpenMobConfig(configPath);
     return AiTool(
       name: 'Gemini CLI',
@@ -314,8 +306,7 @@ class AiToolSetupService {
       final file = File(_geminiInstructionsPath);
       await file.parent.create(recursive: true);
       await file.writeAsString(_skillContent);
-      _logService.addLine(
-          'hub', 'Installed GEMINI.md for Gemini CLI');
+      _logService.addLine('hub', 'Installed GEMINI.md for Gemini CLI');
     } catch (e) {
       _logService.addLine('hub', 'Gemini GEMINI.md install failed: $e',
           level: LogLevel.error);
@@ -324,7 +315,6 @@ class AiToolSetupService {
   }
 
   // ─── Install All ───
-
 
   Future<void> installAll() async {
     if (_installing) return;
@@ -370,6 +360,32 @@ class AiToolSetupService {
     _installing = true;
     try {
       await _installSkillFiles();
+    } finally {
+      _installing = false;
+    }
+  }
+
+  Future<void> installSkillForTool(String toolName) async {
+    if (_installing) return;
+    _installing = true;
+    try {
+      switch (toolName) {
+        case 'Claude Code':
+          await _installClaudeCodeSkill();
+        case 'Windsurf':
+          await _installWindsurfRules();
+        case 'Codex CLI':
+          await _installCodexAgents();
+        case 'Gemini CLI':
+          await _installGeminiInstructions();
+        default:
+          _logService.addLine(
+            'hub',
+            'No dedicated skill file install for $toolName',
+            level: LogLevel.warning,
+          );
+      }
+      await detectAll();
     } finally {
       _installing = false;
     }
@@ -653,8 +669,7 @@ When reporting a bug: what you did, what happened, what should have happened, an
 
       if (vscodeMode) {
         // VS Code mcp.json: "servers" → "openmob" → {type, command, args}
-        final servers =
-            (config['servers'] as Map<String, dynamic>?) ?? {};
+        final servers = (config['servers'] as Map<String, dynamic>?) ?? {};
         servers['openmob'] = {
           'type': 'stdio',
           ...serverEntry,
@@ -662,8 +677,7 @@ When reporting a bug: what you did, what happened, what should have happened, an
         config['servers'] = servers;
       } else if (wrapInMcpServers) {
         // Cursor/Claude/Windsurf/Gemini: "mcpServers" → "openmob"
-        final servers =
-            (config['mcpServers'] as Map<String, dynamic>?) ?? {};
+        final servers = (config['mcpServers'] as Map<String, dynamic>?) ?? {};
         servers['openmob'] = serverEntry;
         config['mcpServers'] = servers;
       }

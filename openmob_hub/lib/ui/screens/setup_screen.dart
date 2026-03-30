@@ -15,92 +15,125 @@ class SetupScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: ResColors.bg,
-      body: Center(
-        child: SizedBox(
-          width: 480,
-          child: ValueStreamBuilder<SetupStatus>(
-            stream: autoSetupService.status$,
-            builder: (context, status, child) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Logo
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.asset('assets/openmob.png', width: 72, height: 72),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'OpenMob',
-                    style: TextStyle(
-                      color: ResColors.textPrimary,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Setting up your environment',
-                    style: TextStyle(color: ResColors.textSecondary, fontSize: 14),
-                  ),
-                  const SizedBox(height: 40),
-
-                  // Progress bar
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: status.progress,
-                      backgroundColor: ResColors.bgSurface,
-                      color: status.phase == SetupPhase.failed
-                          ? ResColors.error
-                          : ResColors.accent,
-                      minHeight: 6,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Status message
-                  Text(
-                    status.message,
-                    style: TextStyle(
-                      color: status.phase == SetupPhase.failed
-                          ? ResColors.error
-                          : ResColors.textSecondary,
-                      fontSize: 14,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Phase icon
-                  _PhaseIndicator(phase: status.phase),
-
-                  const SizedBox(height: 32),
-
-                  // Setup steps checklist
-                  _SetupChecklist(currentPhase: status.phase),
-
-                  const SizedBox(height: 24),
-
-                  // Continue button (shows when complete)
-                  if (status.phase == SetupPhase.complete)
-                    ElevatedButton(
-                      onPressed: status.needsRestart ? null : onComplete,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: ResColors.accent,
-                        foregroundColor: ResColors.textOnAccent,
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B1120), ResColors.bg],
+          ),
+        ),
+        child: Center(
+          child: SizedBox(
+            width: 560,
+            child: ValueStreamBuilder<SetupStatus>(
+              stream: autoSetupService.status$,
+              builder: (context, status, child) {
+                return Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(
+                    color: ResColors.cardBg,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: ResColors.cardBorder),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: ResColors.accentGlow,
+                        blurRadius: 28,
+                        spreadRadius: 0,
                       ),
-                      child: Text(
-                        status.needsRestart ? 'Restart app to continue' : 'Get Started',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: ResColors.cardHighlight,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: ResColors.cardBorder),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.asset(
+                            'assets/openmob.png',
+                            width: 72,
+                            height: 72,
+                          ),
+                        ),
                       ),
-                    ),
-                ],
-              );
-            },
+                      const SizedBox(height: 20),
+                      const Text(
+                        'OpenMob',
+                        style: TextStyle(
+                          color: ResColors.textPrimary,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Preparing your desktop control environment',
+                        style: TextStyle(
+                          color: ResColors.textSecondary,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: status.progress,
+                          backgroundColor: ResColors.bgSurface,
+                          color: status.phase == SetupPhase.failed
+                              ? ResColors.error
+                              : ResColors.accent,
+                          minHeight: 8,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        status.message,
+                        style: TextStyle(
+                          color: status.phase == SetupPhase.failed
+                              ? ResColors.error
+                              : ResColors.textSecondary,
+                          fontSize: 14,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 10),
+                      _PhaseIndicator(phase: status.phase),
+                      const SizedBox(height: 28),
+                      _SetupChecklist(currentPhase: status.phase),
+                      const SizedBox(height: 24),
+                      if (status.phase == SetupPhase.complete)
+                        ElevatedButton(
+                          onPressed: status.needsRestart ? null : onComplete,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: ResColors.accent,
+                            foregroundColor: ResColors.textOnAccent,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 32,
+                              vertical: 14,
+                            ),
+                          ),
+                          child: Text(
+                            status.needsRestart
+                                ? 'Restart app to continue'
+                                : 'Get Started',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -121,7 +154,8 @@ class _PhaseIndicator extends StatelessWidget {
       return const Icon(Iconsax.warning_2, color: ResColors.error, size: 24);
     }
     return const SizedBox(
-      width: 20, height: 20,
+      width: 20,
+      height: 20,
       child: CircularProgressIndicator(strokeWidth: 2, color: ResColors.accent),
     );
   }
@@ -142,10 +176,10 @@ class _SetupChecklist extends StatelessWidget {
     ];
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: ResColors.cardBg,
-        borderRadius: BorderRadius.circular(12),
+        color: ResColors.cardHighlight,
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: ResColors.cardBorder),
       ),
       child: Column(
@@ -161,15 +195,21 @@ class _SetupChecklist extends StatelessWidget {
             child: Row(
               children: [
                 if (isDone)
-                  const Icon(Iconsax.tick_circle, size: 18, color: ResColors.accent)
+                  const Icon(Iconsax.tick_circle,
+                      size: 18, color: ResColors.accent)
                 else if (isCurrent)
                   const SizedBox(
-                    width: 18, height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: ResColors.accent),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: ResColors.accent),
                   )
                 else
-                  Icon(Iconsax.record, size: 18,
-                      color: isPending ? ResColors.textMuted : ResColors.textSecondary),
+                  Icon(Iconsax.record,
+                      size: 18,
+                      color: isPending
+                          ? ResColors.textMuted
+                          : ResColors.textSecondary),
                 const SizedBox(width: 12),
                 Text(
                   step.label,

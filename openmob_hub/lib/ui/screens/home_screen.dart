@@ -22,52 +22,73 @@ class HomeScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
       child: ValueStreamBuilder<List<Device>>(
         stream: deviceManager.devices$,
         builder: (context, devices, child) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Connected Devices',
+                    'Devices',
                     style: textTheme.headlineSmall
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: ResColors.accent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                  const SizedBox(height: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
                     child: Text(
-                      '${devices.length}',
-                      style: const TextStyle(
-                        color: ResColors.textOnAccent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
+                      'Choose a phone, emulator, or simulator, then open it to work with it directly.',
+                      style: textTheme.bodyMedium,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Iconsax.wifi, color: ResColors.accent),
-                    tooltip: 'Pair device wirelessly',
-                    onPressed: () => _showPairDialog(context),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(Iconsax.refresh),
-                    tooltip: 'Refresh devices',
-                    onPressed: () => deviceManager.refreshDevices(),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ResColors.cardHighlight,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: ResColors.accent.withValues(alpha: 0.28),
+                          ),
+                        ),
+                        child: Text(
+                          '${devices.length} ready',
+                          style: TextStyle(
+                            color: devices.isEmpty
+                                ? ResColors.textMuted
+                                : ResColors.accent,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _showPairDialog(context),
+                        icon: const Icon(Iconsax.wifi, size: 16),
+                        label: const Text('Wireless Pair'),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => deviceManager.refreshDevices(),
+                        icon: const Icon(Iconsax.refresh, size: 16),
+                        label: const Text('Refresh'),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               if (devices.isEmpty)
                 const Expanded(child: _HomeEmptyState())
               else
@@ -129,7 +150,31 @@ class _HomeEmptyStateState extends State<_HomeEmptyState>
                 child: child,
               );
             },
-            child: Icon(Iconsax.mobile, size: 64, color: ResColors.muted),
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [ResColors.cardHighlight, ResColors.bgSurface],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: ResColors.cardBorder),
+                boxShadow: const [
+                  BoxShadow(
+                    color: ResColors.accentGlow,
+                    blurRadius: 24,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Iconsax.mobile,
+                size: 40,
+                color: ResColors.accentBright,
+              ),
+            ),
           ),
           const SizedBox(height: 16),
           ShaderMask(
@@ -146,8 +191,9 @@ class _HomeEmptyStateState extends State<_HomeEmptyState>
           ),
           const SizedBox(height: 8),
           Text(
-            'Connect an Android device via USB, WiFi ADB, or start an emulator',
+            'Connect a phone, pair wirelessly, or start an emulator to begin.',
             style: TextStyle(color: ResColors.muted),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
           MouseRegion(
@@ -159,7 +205,8 @@ class _HomeEmptyStateState extends State<_HomeEmptyState>
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 decoration: BoxDecoration(
                   color: ResColors.accent,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: ResColors.accentBright),
                   boxShadow: [
                     BoxShadow(
                       color: ResColors.accent.withValues(alpha: 0.3),
@@ -255,15 +302,11 @@ class _StaggeredDeviceGridState extends State<_StaggeredDeviceGrid>
           ),
           itemCount: widget.devices.length,
           itemBuilder: (context, index) {
-            final totalDuration =
-                200 + widget.devices.length * 50;
-            final startInterval =
-                (index * 50) / totalDuration;
-            final endInterval =
-                startInterval + 200 / totalDuration;
+            final totalDuration = 200 + widget.devices.length * 50;
+            final startInterval = (index * 50) / totalDuration;
+            final endInterval = startInterval + 200 / totalDuration;
 
-            final itemAnimation =
-                Tween<double>(begin: 0, end: 1).animate(
+            final itemAnimation = Tween<double>(begin: 0, end: 1).animate(
               CurvedAnimation(
                 parent: _staggerController,
                 curve: Interval(
@@ -429,10 +472,12 @@ class _WirelessPairDialogState extends State<_WirelessPairDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Title row
-              Row(
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Icon(Iconsax.wifi, color: ResColors.accent, size: 22),
-                  const SizedBox(width: 10),
                   Text(
                     'Connect Device Wirelessly',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -440,7 +485,6 @@ class _WirelessPairDialogState extends State<_WirelessPairDialog> {
                           color: ResColors.textPrimary,
                         ),
                   ),
-                  const Spacer(),
                   IconButton(
                     icon: const Icon(Iconsax.close_circle,
                         size: 18, color: ResColors.textMuted),
@@ -455,7 +499,9 @@ class _WirelessPairDialogState extends State<_WirelessPairDialog> {
               ValueStreamBuilder<_PairTab>(
                 stream: _activeTab$,
                 builder: (context, tab, _) {
-                  return Row(
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       _buildTab(
                         label: 'Pair New (Android 11+)',
@@ -465,7 +511,6 @@ class _WirelessPairDialogState extends State<_WirelessPairDialog> {
                           _state$.add(const _PairState());
                         },
                       ),
-                      const SizedBox(width: 8),
                       _buildTab(
                         label: 'Connect Existing',
                         isActive: tab == _PairTab.connectExisting,
@@ -665,7 +710,8 @@ class _WirelessPairDialogState extends State<_WirelessPairDialog> {
           style: const TextStyle(color: ResColors.textPrimary, fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: ResColors.textMuted, fontSize: 14),
+            hintStyle:
+                const TextStyle(color: ResColors.textMuted, fontSize: 14),
             prefixIcon: Icon(icon, size: 18, color: ResColors.textMuted),
             filled: true,
             fillColor: ResColors.bgSurface,

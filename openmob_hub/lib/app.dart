@@ -53,6 +53,7 @@ class OpenMobApp extends StatelessWidget {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: ResColors.bg,
+      canvasColor: ResColors.bg,
       colorScheme: const ColorScheme.dark(
         surface: ResColors.bg,
         primary: ResColors.accent,
@@ -71,6 +72,21 @@ class OpenMobApp extends StatelessWidget {
         ),
         margin: EdgeInsets.zero,
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ResColors.textPrimary,
+          side: const BorderSide(color: ResColors.cardBorder),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.15,
+          ),
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: ResColors.bg,
         foregroundColor: ResColors.textPrimary,
@@ -85,12 +101,12 @@ class OpenMobApp extends StatelessWidget {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: ResColors.bgSurface,
+          backgroundColor: ResColors.cardHighlight,
           foregroundColor: ResColors.textPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             side: const BorderSide(color: ResColors.cardBorder, width: 1),
           ),
           textStyle: const TextStyle(
@@ -112,22 +128,24 @@ class OpenMobApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: ResColors.bgSurface,
+        fillColor: ResColors.cardHighlight,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: ResColors.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: ResColors.cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: ResColors.accent, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         hintStyle: const TextStyle(color: ResColors.textMuted, fontSize: 14),
-        labelStyle: const TextStyle(color: ResColors.textSecondary, fontSize: 14),
+        labelStyle:
+            const TextStyle(color: ResColors.textSecondary, fontSize: 14),
       ),
       dividerTheme: const DividerThemeData(
         color: ResColors.borderSubtle,
@@ -145,7 +163,8 @@ class OpenMobApp extends StatelessWidget {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: ResColors.bgElevated,
-        contentTextStyle: const TextStyle(color: ResColors.textPrimary, fontSize: 14),
+        contentTextStyle:
+            const TextStyle(color: ResColors.textPrimary, fontSize: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: const BorderSide(color: ResColors.cardBorder),

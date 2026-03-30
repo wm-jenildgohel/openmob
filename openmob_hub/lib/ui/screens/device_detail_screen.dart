@@ -30,7 +30,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
     return ValueStreamBuilder<List<Device>>(
       stream: deviceManager.devices$,
       builder: (context, devices, child) {
-        final device = devices.where((d) => d.id == widget.deviceId).firstOrNull;
+        final device =
+            devices.where((d) => d.id == widget.deviceId).firstOrNull;
 
         if (device == null) {
           return Scaffold(
@@ -63,7 +64,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
               children: [
                 Text(
                   device.model,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 12),
                 ConnectionBadge(connectionType: device.connectionType),
@@ -92,6 +94,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           children: [
                             _buildMetadataCard(context, device),
                             const SizedBox(height: 16),
+                            _buildAutomationStatusCard(context, device),
+                            const SizedBox(height: 16),
                             _buildQuickActionsCard(context, device),
                           ],
                         ),
@@ -113,6 +117,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                     const SizedBox(height: 16),
                     _buildMetadataCard(context, device),
                     const SizedBox(height: 16),
+                    _buildAutomationStatusCard(context, device),
+                    const SizedBox(height: 16),
                     _buildQuickActionsCard(context, device),
                   ],
                 ),
@@ -133,12 +139,16 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Device Information', style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            Text('Device Information',
+                style: textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             _infoRow('Device ID', device.serial),
-            _infoRow('Brand', device.manufacturer),
-            _infoRow('Operating System', '${device.platform == 'ios' ? 'iOS' : 'Android'} ${device.osVersion}'),
-            _infoRow('Screen Size', '${device.screenWidth} x ${device.screenHeight}'),
+            _infoRow('Maker', device.manufacturer),
+            _infoRow('System',
+                '${device.platform == 'ios' ? 'iOS' : 'Android'} ${device.osVersion}'),
+            _infoRow(
+                'Screen', '${device.screenWidth} x ${device.screenHeight}'),
             if (device.batteryLevel >= 0)
               _infoRow('Battery', '${device.batteryLevel}%'),
             _infoRow('Connection', device.connectionType),
@@ -158,7 +168,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Quick Actions', style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            Text('Quick Actions',
+                style: textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -169,10 +181,13 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                   label: 'Screenshot',
                   onTap: () async {
                     try {
-                      final screenshot = await screenshotService.captureScreenshot(widget.deviceId);
+                      final screenshot = await screenshotService
+                          .captureScreenshot(widget.deviceId);
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Screenshot captured (${screenshot.width}x${screenshot.height})')),
+                          SnackBar(
+                              content: Text(
+                                  'Screenshot captured (${screenshot.width}x${screenshot.height})')),
                         );
                       }
                     } catch (e) {
@@ -186,7 +201,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                 ),
                 _QuickActionButton(
                   icon: Iconsax.refresh,
-                  label: 'Refresh',
+                  label: 'Refresh Device',
                   onTap: () => deviceManager.refreshDevices(),
                 ),
                 _QuickActionButton(
@@ -210,6 +225,57 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                   onTap: () => _showOpenUrlDialog(context),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAutomationStatusCard(BuildContext context, Device device) {
+    final textTheme = Theme.of(context).textTheme;
+    final canControl = device.status.toLowerCase() != 'offline';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  canControl ? Iconsax.flash_circle : Iconsax.warning_2,
+                  color: canControl ? ResColors.connected : ResColors.textMuted,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Ready To Control',
+                  style: textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              canControl ? 'This device is ready' : 'This device is not ready',
+              style: TextStyle(
+                color:
+                    canControl ? ResColors.connected : ResColors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              canControl
+                  ? 'You can take screenshots, open links, go home, and use tools on this device right away.'
+                  : 'Reconnect the device to restore screenshots and actions.',
+              style: const TextStyle(
+                color: ResColors.textSecondary,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
           ],
         ),
@@ -266,7 +332,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         children: [
           SizedBox(
             width: 120,
-            child: Text(label, style: TextStyle(color: ResColors.muted, fontWeight: FontWeight.w500)),
+            child: Text(label,
+                style: TextStyle(
+                    color: ResColors.muted, fontWeight: FontWeight.w500)),
           ),
           Expanded(child: Text(value)),
         ],
@@ -281,7 +349,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
       'bridged' => ResColors.bridged,
       _ => ResColors.muted,
     };
-    final displayStatus = status.isNotEmpty ? status[0].toUpperCase() + status.substring(1) : status;
+    final displayStatus = status.isNotEmpty
+        ? status[0].toUpperCase() + status.substring(1)
+        : status;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -289,7 +359,9 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
         children: [
           SizedBox(
             width: 120,
-            child: Text(label, style: TextStyle(color: ResColors.muted, fontWeight: FontWeight.w500)),
+            child: Text(label,
+                style: TextStyle(
+                    color: ResColors.muted, fontWeight: FontWeight.w500)),
           ),
           Container(
             width: 8,
@@ -297,7 +369,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
             decoration: BoxDecoration(shape: BoxShape.circle, color: color),
           ),
           const SizedBox(width: 4),
-          Text(displayStatus, style: TextStyle(color: color, fontWeight: FontWeight.w500)),
+          Text(displayStatus,
+              style: TextStyle(color: color, fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -337,13 +410,18 @@ class _QuickActionButtonState extends State<_QuickActionButton> {
             color: _hovering ? ResColors.accentSoft : ResColors.bgSurface,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: _hovering ? ResColors.accent.withValues(alpha: 0.3) : ResColors.cardBorder,
+              color: _hovering
+                  ? ResColors.accent.withValues(alpha: 0.3)
+                  : ResColors.cardBorder,
             ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(widget.icon, size: 16, color: _hovering ? ResColors.accent : ResColors.textSecondary),
+              Icon(widget.icon,
+                  size: 16,
+                  color:
+                      _hovering ? ResColors.accent : ResColors.textSecondary),
               const SizedBox(width: 8),
               Text(
                 widget.label,

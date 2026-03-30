@@ -185,8 +185,8 @@ class TestRunnerService {
     _logService.addLine(
       'test',
       'Test "${script.name}" ${finalResult.status.name}: '
-      '${finalResult.passedCount}/${finalResult.steps.length} steps passed '
-      'in ${finalResult.totalDurationMs}ms',
+          '${finalResult.passedCount}/${finalResult.steps.length} steps passed '
+          'in ${finalResult.totalDurationMs}ms',
     );
 
     return finalResult;
@@ -210,7 +210,10 @@ class TestRunnerService {
         final x = p['x'];
         final y = p['y'];
         if (x == null || y == null) {
-          return (success: false, error: 'Tap requires either index or x,y coordinates');
+          return (
+            success: false,
+            error: 'Tap requires either index or x,y coordinates'
+          );
         }
         final r = await _actionService.tap(
           deviceId,
@@ -226,22 +229,51 @@ class TestRunnerService {
           const cx = 540, cy = 960;
           const dist = 400;
           switch (p['direction'] as String) {
-            case 'up':    x1 = cx; y1 = cy + dist; x2 = cx; y2 = cy - dist;
-            case 'down':  x1 = cx; y1 = cy - dist; x2 = cx; y2 = cy + dist;
-            case 'left':  x1 = cx + dist; y1 = cy; x2 = cx - dist; y2 = cy;
-            case 'right': x1 = cx - dist; y1 = cy; x2 = cx + dist; y2 = cy;
-            default: return (success: false, error: 'Unknown direction: ${p['direction']}');
+            case 'up':
+              x1 = cx;
+              y1 = cy + dist;
+              x2 = cx;
+              y2 = cy - dist;
+            case 'down':
+              x1 = cx;
+              y1 = cy - dist;
+              x2 = cx;
+              y2 = cy + dist;
+            case 'left':
+              x1 = cx + dist;
+              y1 = cy;
+              x2 = cx - dist;
+              y2 = cy;
+            case 'right':
+              x1 = cx - dist;
+              y1 = cy;
+              x2 = cx + dist;
+              y2 = cy;
+            default:
+              return (
+                success: false,
+                error: 'Unknown direction: ${p['direction']}'
+              );
           }
         } else {
           final sx1 = p['x1'], sy1 = p['y1'], sx2 = p['x2'], sy2 = p['y2'];
           if (sx1 == null || sy1 == null || sx2 == null || sy2 == null) {
-            return (success: false, error: 'Swipe requires direction or x1,y1,x2,y2 coordinates');
+            return (
+              success: false,
+              error: 'Swipe requires direction or x1,y1,x2,y2 coordinates'
+            );
           }
-          x1 = (sx1 as num).toInt(); y1 = (sy1 as num).toInt();
-          x2 = (sx2 as num).toInt(); y2 = (sy2 as num).toInt();
+          x1 = (sx1 as num).toInt();
+          y1 = (sy1 as num).toInt();
+          x2 = (sx2 as num).toInt();
+          y2 = (sy2 as num).toInt();
         }
         final sr = await _actionService.swipe(
-          deviceId, x1, y1, x2, y2,
+          deviceId,
+          x1,
+          y1,
+          x2,
+          y2,
           durationMs: (p['duration'] as num?)?.toInt() ?? 300,
         );
         return (success: sr.success, error: sr.error);
@@ -251,13 +283,21 @@ class TestRunnerService {
         if (text == null || (text as String).isEmpty) {
           return (success: false, error: 'type_text requires a text parameter');
         }
-        final tr = await _actionService.typeText(deviceId, text);
+        final submit = p['submit'] == true;
+        final tr = await _actionService.typeText(
+          deviceId,
+          text,
+          submit: submit,
+        );
         return (success: tr.success, error: tr.error);
 
       case 'press_key':
-        final keyCode = p['keyCode'];
+        final keyCode = p['keyCode'] ?? p['key_code'];
         if (keyCode == null) {
-          return (success: false, error: 'press_key requires a keyCode parameter');
+          return (
+            success: false,
+            error: 'press_key requires a keyCode or key_code parameter',
+          );
         }
         final kr = await _actionService.pressKey(
           deviceId,
@@ -319,9 +359,17 @@ class TestRunnerService {
         if (_uiTree == null) {
           return {'passed': false, 'error': 'UiTreeService not available'};
         }
-        final index = assertion['index'] as int?;
+        final index = _asInt(assertion['index']);
         if (index == null) {
-          return {'passed': false, 'error': 'assertion.index required for element_exists'};
+          final nodes = await _uiTree.getUiTree(deviceId);
+          final match = _findMatchingNode(nodes, assertion);
+          return {
+            'passed': match != null,
+            'type': 'element_exists',
+            if (match != null) 'index': match.index,
+            if (match == null)
+              'error': 'No matching element found for assertion',
+          };
         }
         final nodes = await _uiTree.getUiTree(deviceId);
         final found = nodes.any((n) => n.index == index);
@@ -336,31 +384,42 @@ class TestRunnerService {
         if (_uiTree == null) {
           return {'passed': false, 'error': 'UiTreeService not available'};
         }
-        final index = assertion['index'] as int?;
-        final expected = assertion['text'] as String?;
-        if (index == null || expected == null) {
+        final nodes = await _uiTree.getUiTree(deviceId);
+        final index = _asInt(assertion['index']);
+        final expected =
+            (assertion['expected'] ?? assertion['text']) as String?;
+        if (expected == null || expected.isEmpty) {
           return {
             'passed': false,
-            'error': 'assertion.index and assertion.text required for element_text',
+            'error':
+                'element_text requires expected text via assertion.expected or assertion.text',
           };
         }
-        final nodes = await _uiTree.getUiTree(deviceId);
-        final matches = nodes.where((n) => n.index == index);
-        if (matches.isEmpty) {
+        final match = index != null
+            ? _findNodeByIndex(nodes, index)
+            : _findMatchingNode(nodes, assertion);
+        if (match == null) {
           return {
             'passed': false,
             'type': 'element_text',
-            'error': 'Element at index $index not found',
+            'error': index != null
+                ? 'Element at index $index not found'
+                : 'No matching element found for text assertion',
           };
         }
-        final actual = matches.first.text;
-        final passed = actual == expected;
+        final actual = _stringValueForAssertion(match, assertion);
+        final contains = assertion['contains'] == true;
+        final passed =
+            contains ? actual.contains(expected) : actual == expected;
         return {
           'passed': passed,
           'type': 'element_text',
           'expected': expected,
           'actual': actual,
-          if (!passed) 'error': 'Expected "$expected" but got "$actual"',
+          if (!passed)
+            'error': contains
+                ? 'Expected text containing "$expected" but got "$actual"'
+                : 'Expected "$expected" but got "$actual"',
         };
 
       case 'screenshot_match':
@@ -389,6 +448,69 @@ class TestRunnerService {
       default:
         return {'passed': false, 'error': 'Unknown assertion type: $type'};
     }
+  }
+
+  int? _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  String _stringValueForAssertion(
+    dynamic node,
+    Map<String, dynamic> assertion,
+  ) {
+    final field = (assertion['field'] as String?)?.trim();
+    return switch (field) {
+      'resource_id' => node.resourceId,
+      'content_desc' => node.contentDesc,
+      'class_name' => node.className,
+      _ => node.text,
+    };
+  }
+
+  dynamic _findMatchingNode(
+    List<dynamic> nodes,
+    Map<String, dynamic> assertion,
+  ) {
+    final text = (assertion['text'] as String?)?.toLowerCase();
+    final resourceId = (assertion['resource_id'] as String?)?.toLowerCase();
+    final contentDesc = (assertion['content_desc'] as String?)?.toLowerCase();
+    final className = (assertion['class_name'] as String?)?.toLowerCase();
+
+    for (final node in nodes) {
+      if (text != null &&
+          text.isNotEmpty &&
+          !node.text.toLowerCase().contains(text) &&
+          !node.contentDesc.toLowerCase().contains(text)) {
+        continue;
+      }
+      if (resourceId != null &&
+          resourceId.isNotEmpty &&
+          !node.resourceId.toLowerCase().contains(resourceId)) {
+        continue;
+      }
+      if (contentDesc != null &&
+          contentDesc.isNotEmpty &&
+          !node.contentDesc.toLowerCase().contains(contentDesc)) {
+        continue;
+      }
+      if (className != null &&
+          className.isNotEmpty &&
+          !node.className.toLowerCase().contains(className)) {
+        continue;
+      }
+      return node;
+    }
+    return null;
+  }
+
+  dynamic _findNodeByIndex(List<dynamic> nodes, int index) {
+    for (final node in nodes) {
+      if (node.index == index) return node;
+    }
+    return null;
   }
 
   Future<TestResult> _runFlutterTest(TestScript script) async {
@@ -502,7 +624,7 @@ class TestRunnerService {
     _logService.addLine(
       'test',
       'Flutter test "${script.name}" ${finalResult.status.name} '
-      'in ${finalResult.totalDurationMs}ms',
+          'in ${finalResult.totalDurationMs}ms',
     );
 
     return finalResult;
@@ -511,7 +633,8 @@ class TestRunnerService {
   String? _resolveProjectRoot() {
     var dir = Directory.current;
     for (var i = 0; i < 5; i++) {
-      if (File('${dir.path}${Platform.pathSeparator}pubspec.yaml').existsSync()) {
+      if (File('${dir.path}${Platform.pathSeparator}pubspec.yaml')
+          .existsSync()) {
         return dir.path;
       }
       final parent = dir.parent;
@@ -525,7 +648,8 @@ class TestRunnerService {
 
   String get _dataDir {
     final home = Platform.environment['HOME'] ??
-        Platform.environment['USERPROFILE'] ?? '.';
+        Platform.environment['USERPROFILE'] ??
+        '.';
     final dir = '$home/.openmob/data';
     Directory(dir).createSync(recursive: true);
     return dir;

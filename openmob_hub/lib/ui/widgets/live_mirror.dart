@@ -77,7 +77,8 @@ class _LiveMirrorState extends State<LiveMirror> {
 
   Future<void> _fetchScreenshot() async {
     try {
-      final result = await screenshotService.captureScreenshot(widget.deviceSerial);
+      final result =
+          await screenshotService.captureScreenshot(widget.deviceSerial);
       _state.add(_MirrorState(
         mode: _MirrorMode.screenshot,
         screenshotBase64: result.base64,
@@ -103,7 +104,9 @@ class _LiveMirrorState extends State<LiveMirror> {
 
         return switch (state.mode) {
           _MirrorMode.loading => _buildPlaceholder(),
-          _MirrorMode.live || _MirrorMode.screenshot => _buildScreenshot(state.screenshotBase64),
+          _MirrorMode.live ||
+          _MirrorMode.screenshot =>
+            _buildScreenshot(state.screenshotBase64),
           _MirrorMode.error => _buildScreenshot(null),
         };
       },
@@ -123,11 +126,14 @@ class _LiveMirrorState extends State<LiveMirror> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 24, height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2, color: ResColors.accent),
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: ResColors.accent),
             ),
             SizedBox(height: 12),
-            Text('Connecting...', style: TextStyle(color: ResColors.textMuted, fontSize: 12)),
+            Text('Connecting...',
+                style: TextStyle(color: ResColors.textMuted, fontSize: 12)),
           ],
         ),
       ),
@@ -148,11 +154,14 @@ class _LiveMirrorState extends State<LiveMirror> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 24, height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2, color: ResColors.accent),
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: ResColors.accent),
               ),
               SizedBox(height: 12),
-              Text('Loading preview...', style: TextStyle(color: ResColors.textMuted, fontSize: 12)),
+              Text('Loading preview...',
+                  style: TextStyle(color: ResColors.textMuted, fontSize: 12)),
             ],
           ),
         ),
@@ -175,7 +184,8 @@ class _LiveMirrorState extends State<LiveMirror> {
               ),
             ),
             Positioned(
-              top: 8, right: 8,
+              top: 8,
+              right: 8,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
@@ -183,8 +193,12 @@ class _LiveMirrorState extends State<LiveMirror> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Text(
-                  'PREVIEW',
-                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1),
+                  'SCREEN',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1),
                 ),
               ),
             ),

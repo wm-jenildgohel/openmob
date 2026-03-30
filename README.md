@@ -147,6 +147,16 @@ All tools stored in `~/.openmob/tools/` — no admin/sudo required.
 
 The Hub checks for updates on startup and can download + install new versions automatically from GitHub Releases. The app restarts itself after updating.
 
+### Changelog
+
+Release notes are generated automatically from commit history and written to [CHANGELOG.md](CHANGELOG.md) during each tagged release. To keep the changelog readable, prefer conventional commit titles such as:
+
+```text
+feat: add wireless pairing
+fix: handle Windows tool paths correctly
+docs: update installation guide
+```
+
 ### If Auto-Install Fails
 
 <details>

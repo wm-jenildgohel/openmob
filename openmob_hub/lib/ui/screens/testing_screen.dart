@@ -65,12 +65,15 @@ class _EditableStep {
   String action;
   String description;
   Map<String, String> params;
+  Map<String, String> assertion;
 
   _EditableStep({
     this.action = 'tap',
     this.description = '',
     Map<String, String>? params,
-  }) : params = params ?? {};
+    Map<String, String>? assertion,
+  })  : params = params ?? {},
+        assertion = assertion ?? {'type': 'none'};
 }
 
 // ---------------------------------------------------------------------------
@@ -81,15 +84,29 @@ List<TestStep> _editorToSteps() {
     final dynamic parsedParams = <String, dynamic>{};
     for (final entry in e.params.entries) {
       final v = num.tryParse(entry.value);
-      (parsedParams as Map<String, dynamic>)[entry.key] =
-          v ?? entry.value;
+      (parsedParams as Map<String, dynamic>)[entry.key] = v ?? entry.value;
     }
     return TestStep(
       action: e.action,
       params: parsedParams as Map<String, dynamic>,
+      assertion: _editorAssertionToMap(e.assertion),
       description: e.description.isEmpty ? null : e.description,
     );
   }).toList();
+}
+
+Map<String, dynamic>? _editorAssertionToMap(Map<String, String> assertion) {
+  final type = assertion['type']?.trim();
+  if (type == null || type.isEmpty || type == 'none') return null;
+
+  final parsed = <String, dynamic>{'type': type};
+  for (final entry in assertion.entries) {
+    if (entry.key == 'type') continue;
+    final value = entry.value.trim();
+    if (value.isEmpty) continue;
+    parsed[entry.key] = num.tryParse(value) ?? value;
+  }
+  return parsed;
 }
 
 void _loadScriptIntoEditor(TestScript script) {
@@ -100,7 +117,8 @@ void _loadScriptIntoEditor(TestScript script) {
         .map((s) => _EditableStep(
               action: s.action,
               description: s.description ?? '',
-              params: s.params
+              params: s.params.map((k, v) => MapEntry(k, v.toString())),
+              assertion: (s.assertion ?? const {'type': 'none'})
                   .map((k, v) => MapEntry(k, v.toString())),
             ))
         .toList(),
@@ -124,7 +142,7 @@ class TestingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -139,49 +157,62 @@ class TestingScreen extends StatelessWidget {
 
   // ---- Top toolbar ----
   Widget _buildToolbar(BuildContext context) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Iconsax.task_square, color: ResColors.accent, size: 22),
-        const SizedBox(width: 10),
-        Text(
-          'QA Testing',
-          style: Theme.of(context)
-              .textTheme
-              .headlineSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Iconsax.task_square, color: ResColors.accent, size: 22),
+            const SizedBox(width: 10),
+            Text(
+              'QA Testing',
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+          ],
         ),
-        const Spacer(),
-        // Record (future)
-        _ToolbarButton(
-          icon: Iconsax.record,
-          label: 'Record',
-          color: ResColors.textMuted,
-          onTap: null, // disabled — future feature
-          tooltip: 'Coming soon',
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: const Text(
+            'Compose repeatable device scripts, run them in sequence, and inspect structured outcomes.',
+            style: TextStyle(color: ResColors.textSecondary, fontSize: 13),
+          ),
         ),
-        const SizedBox(width: 8),
-        // Run All
-        ValueStreamBuilder<List<TestScript>>(
-          stream: testRunnerService.scripts$,
-          builder: (context, scripts, _) {
-            return _ToolbarButton(
-              icon: Iconsax.play,
-              label: 'Run All',
-              color: ResColors.testRunning,
-              onTap: scripts.isEmpty
-                  ? null
-                  : () => _runAll(context),
-            );
-          },
-        ),
-        const SizedBox(width: 8),
-        // New Test
-        _ToolbarButton(
-          icon: Iconsax.add_circle,
-          label: 'New Test',
-          color: ResColors.accent,
-          filled: true,
-          onTap: () => _newTest(),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _ToolbarButton(
+              icon: Iconsax.record,
+              label: 'Record',
+              color: ResColors.textMuted,
+              onTap: null,
+              tooltip: 'Coming soon',
+            ),
+            ValueStreamBuilder<List<TestScript>>(
+              stream: testRunnerService.scripts$,
+              builder: (context, scripts, _) {
+                return _ToolbarButton(
+                  icon: Iconsax.play,
+                  label: 'Run All',
+                  color: ResColors.testRunning,
+                  onTap: scripts.isEmpty ? null : () => _runAll(context),
+                );
+              },
+            ),
+            _ToolbarButton(
+              icon: Iconsax.add_circle,
+              label: 'New Test',
+              color: ResColors.accent,
+              filled: true,
+              onTap: () => _newTest(),
+            ),
+          ],
         ),
       ],
     );
@@ -196,13 +227,23 @@ class TestingScreen extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.only(bottom: 16),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
-              color: ResColors.testRunning.withAlpha(20),
-              borderRadius: BorderRadius.circular(10),
+              color: ResColors.cardHighlight,
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: ResColors.testRunning.withAlpha(60)),
+              boxShadow: const [
+                BoxShadow(
+                  color: ResColors.accentGlow,
+                  blurRadius: 18,
+                  spreadRadius: 0,
+                ),
+              ],
             ),
-            child: Row(
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
                   width: 16,
@@ -212,7 +253,6 @@ class TestingScreen extends StatelessWidget {
                     color: ResColors.testRunning,
                   ),
                 ),
-                const SizedBox(width: 12),
                 Text(
                   'Running: ${currentRun.scriptName}',
                   style: const TextStyle(
@@ -221,7 +261,6 @@ class TestingScreen extends StatelessWidget {
                     fontSize: 13,
                   ),
                 ),
-                const Spacer(),
                 Text(
                   '${currentRun.passedCount}/${currentRun.steps.length} steps',
                   style: TextStyle(
@@ -305,8 +344,20 @@ class TestingScreen extends StatelessWidget {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              color: ResColors.accentSoft,
-              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [ResColors.cardHighlight, ResColors.bgSurface],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: ResColors.cardBorder),
+              boxShadow: const [
+                BoxShadow(
+                  color: ResColors.accentGlow,
+                  blurRadius: 20,
+                  spreadRadius: 1,
+                ),
+              ],
             ),
             child: const Icon(
               Iconsax.task_square,
@@ -334,8 +385,7 @@ class TestingScreen extends StatelessWidget {
             label: const Text('New Test Script'),
             style: FilledButton.styleFrom(
               backgroundColor: ResColors.accent,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             ),
           ),
         ],
@@ -462,7 +512,8 @@ class _ScriptListPanel extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Iconsax.document_code, size: 16, color: ResColors.textSecondary),
+            const Icon(Iconsax.document_code,
+                size: 16, color: ResColors.textSecondary),
             const SizedBox(width: 8),
             Text(
               'Test Scripts',
@@ -720,10 +771,12 @@ class _ScriptEditorPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Icon(Iconsax.edit_2, size: 16, color: ResColors.accent),
-              const SizedBox(width: 8),
               Text(
                 isNew ? 'New Test Script' : 'Edit Script',
                 style: const TextStyle(
@@ -732,7 +785,6 @@ class _ScriptEditorPanel extends StatelessWidget {
                   fontSize: 13,
                 ),
               ),
-              const Spacer(),
               ValueStreamBuilder<bool>(
                 stream: _isEditorDirty.stream,
                 builder: (context, dirty, _) {
@@ -801,14 +853,17 @@ class _ScriptEditorPanel extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Iconsax.mobile, size: 14, color: ResColors.textMuted),
+                        const Icon(Iconsax.mobile,
+                            size: 14, color: ResColors.textMuted),
                         const SizedBox(width: 8),
                         Expanded(
                           child: DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: devices.any((d) => d.id == currentDeviceId)
                                   ? currentDeviceId
-                                  : (devices.isNotEmpty ? devices.first.id : ''),
+                                  : (devices.isNotEmpty
+                                      ? devices.first.id
+                                      : ''),
                               isExpanded: true,
                               dropdownColor: ResColors.bgElevated,
                               style: const TextStyle(
@@ -919,8 +974,7 @@ class _ScriptEditorPanel extends StatelessWidget {
             },
             borderRadius: BorderRadius.circular(8),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
@@ -1164,6 +1218,11 @@ class _StepCard extends StatelessWidget {
                     step: step,
                     onChanged: onChanged,
                   ),
+                  const SizedBox(height: 8),
+                  _AssertionEditor(
+                    step: step,
+                    onChanged: onChanged,
+                  ),
                 ],
               ),
             ),
@@ -1173,8 +1232,8 @@ class _StepCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               child: const Padding(
                 padding: EdgeInsets.all(4),
-                child:
-                    Icon(Iconsax.close_circle, size: 16, color: ResColors.testFailed),
+                child: Icon(Iconsax.close_circle,
+                    size: 16, color: ResColors.testFailed),
               ),
             ),
           ],
@@ -1257,6 +1316,106 @@ class _ParamEditor extends StatelessWidget {
   }
 }
 
+class _AssertionEditor extends StatelessWidget {
+  final _EditableStep step;
+  final VoidCallback onChanged;
+
+  const _AssertionEditor({required this.step, required this.onChanged});
+
+  static const _assertionTypes = [
+    'none',
+    'element_exists',
+    'element_text',
+    'screenshot_match',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final type = step.assertion['type'] ?? 'none';
+    final fields = Map<String, String>.from(step.assertion)..remove('type');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Iconsax.shield_tick,
+                size: 12, color: ResColors.textMuted),
+            const SizedBox(width: 6),
+            const Text(
+              'Check',
+              style: TextStyle(
+                color: ResColors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: ResColors.bgElevated,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: type,
+                  dropdownColor: ResColors.bgElevated,
+                  style: const TextStyle(
+                    color: ResColors.textPrimary,
+                    fontSize: 11,
+                  ),
+                  items: _assertionTypes
+                      .map((value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    step.assertion = _defaultAssertionFor(value);
+                    onChanged();
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (type != 'none') ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: fields.entries.map((entry) {
+              return _ParamChip(
+                paramKey: entry.key,
+                paramValue: entry.value,
+                onValueChanged: (v) {
+                  step.assertion[entry.key] = v;
+                  onChanged();
+                },
+                onRemove: () {
+                  step.assertion.remove(entry.key);
+                  onChanged();
+                },
+              );
+            }).toList(),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Map<String, String> _defaultAssertionFor(String type) {
+    return switch (type) {
+      'element_exists' => {'type': type, 'text': ''},
+      'element_text' => {'type': type, 'text': '', 'expected': ''},
+      'screenshot_match' => {'type': type},
+      _ => {'type': 'none'},
+    };
+  }
+}
+
 class _ParamChip extends StatelessWidget {
   final String paramKey;
   final String paramValue;
@@ -1303,7 +1462,8 @@ class _ParamChip extends StatelessWidget {
           const SizedBox(width: 2),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Iconsax.close_square, size: 12, color: ResColors.textMuted),
+            child: const Icon(Iconsax.close_square,
+                size: 12, color: ResColors.textMuted),
           ),
         ],
       ),
@@ -1334,8 +1494,7 @@ class _InlineEditState extends State<_InlineEdit> {
   @override
   void didUpdateWidget(covariant _InlineEdit oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value &&
-        widget.value != _controller.text) {
+    if (oldWidget.value != widget.value && widget.value != _controller.text) {
       _controller.text = widget.value;
     }
   }
@@ -1375,7 +1534,8 @@ class _ResultsPanel extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(Iconsax.chart_2, size: 16, color: ResColors.textSecondary),
+            const Icon(Iconsax.chart_2,
+                size: 16, color: ResColors.textSecondary),
             const SizedBox(width: 8),
             Text(
               'Results',
@@ -1458,8 +1618,8 @@ class _ResultsPanel extends StatelessWidget {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final result = sorted[index];
-                      final isExpanded =
-                          expandedId == '${result.scriptId}_${result.startedAt.millisecondsSinceEpoch}';
+                      final isExpanded = expandedId ==
+                          '${result.scriptId}_${result.startedAt.millisecondsSinceEpoch}';
                       return _ResultCard(
                         result: result,
                         isExpanded: isExpanded,
@@ -1551,8 +1711,7 @@ class _ResultCard extends StatelessWidget {
           // Header
           InkWell(
             onTap: () {
-              _expandedResultId
-                  .add(isExpanded ? null : _resultKey);
+              _expandedResultId.add(isExpanded ? null : _resultKey);
             },
             borderRadius: BorderRadius.circular(10),
             child: Padding(
@@ -1771,7 +1930,8 @@ class _EditorTextFieldState extends State<_EditorTextField> {
       style: const TextStyle(color: ResColors.textPrimary, fontSize: 13),
       decoration: InputDecoration(
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 10, right: 8),
           child: Icon(widget.icon, size: 14, color: ResColors.textMuted),

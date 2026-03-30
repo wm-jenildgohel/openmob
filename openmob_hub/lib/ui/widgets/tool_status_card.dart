@@ -16,31 +16,46 @@ class ToolStatusCard extends StatelessWidget {
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                Icon(
-                  tool.installing
-                      ? Iconsax.import_1
-                      : tool.available
-                          ? Iconsax.tick_circle
-                          : Iconsax.close_circle,
-                  color: tool.installing
-                      ? ResColors.warning
-                      : tool.available
-                          ? ResColors.connected
-                          : ResColors.error,
-                  size: 20,
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: tool.available
+                        ? ResColors.accentSoft
+                        : ResColors.bgSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: ResColors.cardBorder),
+                  ),
+                  child: Icon(
+                    tool.installing
+                        ? Iconsax.import_1
+                        : tool.available
+                            ? Iconsax.tick_circle
+                            : Iconsax.close_circle,
+                    color: tool.installing
+                        ? ResColors.warning
+                        : tool.available
+                            ? ResColors.connected
+                            : ResColors.error,
+                    size: 18,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     tool.name,
-                    style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: ResColors.textPrimary,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
                 if (!tool.available && tool.canAutoInstall && !tool.installing)
@@ -57,8 +72,8 @@ class ToolStatusCard extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: 10),
             if (tool.installing) ...[
-              const SizedBox(height: 8),
               LinearProgressIndicator(
                 value: tool.installProgress > 0 ? tool.installProgress : null,
                 backgroundColor: ResColors.surface,
@@ -69,18 +84,17 @@ class ToolStatusCard extends StatelessWidget {
                 'Installing...',
                 style: textTheme.bodySmall?.copyWith(color: ResColors.warning),
               ),
-            ],
-            if (tool.available && !tool.installing) ...[
-              const SizedBox(height: 4),
+            ] else if (tool.available) ...[
               Text(
                 tool.version ?? 'Ready',
-                style: textTheme.bodySmall?.copyWith(color: ResColors.connected),
+                style: textTheme.bodySmall?.copyWith(
+                  color: ResColors.connected,
+                  fontWeight: FontWeight.w600,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-            ],
-            if (!tool.available && !tool.installing && tool.installHint.isNotEmpty) ...[
-              const SizedBox(height: 4),
+            ] else if (tool.installHint.isNotEmpty) ...[
               Text(
                 tool.canAutoInstall
                     ? 'Not installed — click Install'
