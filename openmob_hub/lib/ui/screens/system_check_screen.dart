@@ -216,7 +216,7 @@ class SystemCheckScreen extends StatelessWidget {
                       ElevatedButton.icon(
                         onPressed: () => updateService.downloadAndInstall(),
                         icon: const Icon(Iconsax.import_1, size: 16),
-                        label: const Text('Download'),
+                        label: const Text('Update Now'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: ResColors.accent,
                           foregroundColor: ResColors.textOnAccent,
