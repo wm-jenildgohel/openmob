@@ -227,6 +227,7 @@ jobs:
   # ─── Build AiBridge (Linux + Windows + macOS) ───
   build-bridge:
     needs: [set-version]
+    environment: publish
     strategy:
       matrix:
         include:
@@ -283,7 +284,12 @@ jobs:
             echo "CARGO_REGISTRY_TOKEN not set — skipping crates.io publish"
             exit 0
           fi
-          cargo publish --allow-dirty 2>&1 || true
+          VERSION=$(grep '^version = ' Cargo.toml | head -n1 | cut -d'"' -f2)
+          if cargo search openmob-bridge --limit 1 | grep -q "openmob-bridge = \"${VERSION}\""; then
+            echo "openmob-bridge ${VERSION} already published — skipping"
+            exit 0
+          fi
+          cargo publish --allow-dirty
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
@@ -296,6 +302,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: bridge-${{ matrix.name }}
+          path: artifacts/
+
+  # ─── Build Updater (Linux + Windows) ───
+  build-updater:
+    needs: [set-version]
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: openmob-updater
+            name: linux-x64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: openmob-updater.exe
+            name: windows-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build updater
+        working-directory: openmob_updater
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package updater
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp openmob_updater/target/${{ matrix.target }}/release/${{ matrix.artifact }} artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-${{ matrix.name }}
           path: artifacts/
 
   # ─── Build MCP Server ───
@@ -374,7 +417,7 @@ jobs:
 
   # ─── Windows Installer (Inno Setup) ───
   build-installer-windows:
-    needs: [build-hub-windows, build-bridge, build-mcp, set-version]
+    needs: [build-hub-windows, build-bridge, build-mcp, build-updater, set-version]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -399,6 +442,12 @@ jobs:
           name: mcp-windows-x64
           path: build/mcp-windows/
 
+      - name: Download Updater
+        uses: actions/download-artifact@v4
+        with:
+          name: updater-windows-x64
+          path: build/updater-windows/
+
       - name: Build Installer
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
         with:
@@ -412,7 +461,7 @@ jobs:
 
   # ─── Linux AppImage ───
   build-appimage-linux:
-    needs: [build-hub-linux, build-bridge, build-mcp, set-version]
+    needs: [build-hub-linux, build-bridge, build-mcp, build-updater, set-version]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -437,6 +486,12 @@ jobs:
           name: mcp-linux-x64
           path: artifacts/mcp-linux/
 
+      - name: Download Updater
+        uses: actions/download-artifact@v4
+        with:
+          name: updater-linux-x64
+          path: artifacts/updater-linux/
+
       - name: Build AppImage
         run: |
           VERSION="${{ needs.set-version.outputs.version_clean }}"
@@ -445,7 +500,8 @@ jobs:
           ./build-appimage.sh "$VERSION" \
             "../artifacts/hub-linux" \
             "../artifacts/mcp-linux/openmob-mcp" \
-            "../artifacts/bridge-linux/aibridge"
+            "../artifacts/bridge-linux/aibridge" \
+            "../artifacts/updater-linux/openmob-updater"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -454,7 +510,7 @@ jobs:
 
   # ─── Package & Release ───
   release:
-    needs: [build-hub-linux, build-hub-windows, build-hub-macos, build-bridge, build-mcp, build-installer-windows, build-appimage-linux, set-version]
+    needs: [build-hub-linux, build-hub-windows, build-hub-macos, build-bridge, build-mcp, build-updater, build-installer-windows, build-appimage-linux, set-version]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -485,6 +541,7 @@ jobs:
           cp -r artifacts/hub-windows-x64/* release/openmob-windows-x64/
           cp artifacts/bridge-windows-x64/aibridge.exe release/openmob-windows-x64/
           cp artifacts/mcp-windows-x64/openmob-mcp.exe release/openmob-windows-x64/
+          cp artifacts/updater-windows-x64/openmob-updater.exe release/openmob-windows-x64/
           cd release && zip -r openmob-${VERSION}-windows-x64.zip openmob-windows-x64/
 
       - name: Package macOS (tar.gz)
@@ -507,6 +564,32 @@ jobs:
           # Linux AppImage
           cp artifacts/appimage-linux-x64/OpenMob-*.AppImage release/ 2>/dev/null || true
           chmod +x release/*.AppImage 2>/dev/null || true
+
+      - name: Generate release manifest
+        run: |
+          VERSION="${{ needs.set-version.outputs.version }}"
+          WIN_INSTALLER=$(basename "$(ls release/OpenMob-Setup-*.exe | head -n1)")
+          LINUX_APPIMAGE=$(basename "$(ls release/OpenMob-*.AppImage | head -n1)")
+          WIN_SHA=$(sha256sum "release/${WIN_INSTALLER}" | cut -d' ' -f1)
+          LINUX_SHA=$(sha256sum "release/${LINUX_APPIMAGE}" | cut -d' ' -f1)
+          cat > release/openmob-update-manifest.json <<EOF
+          {
+            "version": "${VERSION#v}",
+            "tag": "${VERSION}",
+            "windows": {
+              "package_type": "windows-installer",
+              "asset_name": "${WIN_INSTALLER}",
+              "url": "https://github.com/${{ github.repository }}/releases/download/${VERSION}/${WIN_INSTALLER}",
+              "sha256": "${WIN_SHA}"
+            },
+            "linux": {
+              "package_type": "linux-appimage",
+              "asset_name": "${LINUX_APPIMAGE}",
+              "url": "https://github.com/${{ github.repository }}/releases/download/${VERSION}/${LINUX_APPIMAGE}",
+              "sha256": "${LINUX_SHA}"
+            }
+          }
+          EOF
 
       - name: Generate changelog
         run: |
@@ -536,6 +619,7 @@ jobs:
           generate_release_notes: false
           body_path: release/release-notes.md
           files: |
+            release/openmob-update-manifest.json
             release/OpenMob-Setup-*-x64.exe
             release/OpenMob-*-x86_64.AppImage
             release/openmob-${{ needs.set-version.outputs.version }}-linux-x64.tar.gz

@@ -1,13 +1,14 @@
 #!/bin/bash
 # Build OpenMob Linux AppImage
-# Usage: ./build-appimage.sh <version> <hub-dir> <mcp-binary> <bridge-binary>
+# Usage: ./build-appimage.sh <version> <hub-dir> <mcp-binary> <bridge-binary> <updater-binary>
 
 set -euo pipefail
 
-VERSION="${1:?Usage: $0 <version> <hub-dir> <mcp-binary> <bridge-binary>}"
+VERSION="${1:?Usage: $0 <version> <hub-dir> <mcp-binary> <bridge-binary> <updater-binary>}"
 HUB_DIR="${2:?Missing hub build directory}"
 MCP_BIN="${3:?Missing MCP binary path}"
 BRIDGE_BIN="${4:?Missing AiBridge binary path}"
+UPDATER_BIN="${5:?Missing updater binary path}"
 
 APPDIR="OpenMob.AppDir"
 OUTPUT="OpenMob-${VERSION}-x86_64.AppImage"
@@ -27,6 +28,7 @@ cp -r "$HUB_DIR"/* "$APPDIR/usr/bin/"
 # Copy companion binaries into the same directory
 cp "$MCP_BIN" "$APPDIR/usr/bin/openmob-mcp"
 cp "$BRIDGE_BIN" "$APPDIR/usr/bin/aibridge"
+cp "$UPDATER_BIN" "$APPDIR/usr/bin/openmob-updater"
 chmod +x "$APPDIR/usr/bin/"*
 
 # Create .desktop file

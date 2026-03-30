@@ -54,6 +54,9 @@ Source: "..\build\mcp-windows\openmob-mcp.exe"; DestDir: "{app}"; Flags: ignorev
 ; AiBridge binary
 Source: "..\build\bridge-windows\aibridge.exe"; DestDir: "{app}"; Flags: ignoreversion
 
+; Updater binary
+Source: "..\build\updater-windows\openmob-updater.exe"; DestDir: "{app}"; Flags: ignoreversion
+
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "AI Mobile Device Automation"
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
