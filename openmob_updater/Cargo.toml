@@ -1,0 +1,20 @@
+[package]
+name = "openmob-updater"
+version = "0.0.12"
+edition = "2021"
+rust-version = "1.70"
+description = "Applies OpenMob package updates after the Hub exits."
+license = "MIT"
+repository = "https://github.com/wm-jenildgohel/openmob"
+homepage = "https://github.com/wm-jenildgohel/openmob"
+readme = "README.md"
+keywords = ["updater", "desktop", "automation"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "openmob-updater"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
