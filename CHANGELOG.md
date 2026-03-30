@@ -2,6 +2,12 @@
 
 All notable changes to OpenMob are documented here.
 
+## [v0.0.12] - 2026-03-30
+
+### Fixed
+
+- update bugs.md with new findings and tool call errors
+
 ## [v0.0.11] - 2026-03-27
 
 ### Added
