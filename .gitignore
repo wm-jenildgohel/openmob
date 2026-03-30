@@ -14,6 +14,7 @@ openmob_hub/linux/flutter/ephemeral/
 
 # Rust
 openmob_bridge/target/
+openmob_updater/target/
 
 # Node.js / TypeScript
 openmob_mcp/node_modules/
