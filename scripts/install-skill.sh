@@ -17,6 +17,24 @@ echo "  ║     OpenMob — Skill Installer        ║"
 echo "  ╚══════════════════════════════════════╝"
 echo ""
 
+write_codex_config() {
+    local config_path="$1"
+    mkdir -p "$(dirname "$config_path")"
+
+    if [ -f "$config_path" ] && grep -q '\[mcp_servers\.openmob\]' "$config_path" 2>/dev/null; then
+        echo -e "${GREEN}[+]${NC} Codex CLI MCP already configured"
+        return
+    fi
+
+    cat >> "$config_path" <<'TOMLEOF'
+[mcp_servers.openmob]
+command = "npx"
+args = ["-y", "openmob-mcp"]
+startup_timeout_sec = 30
+TOMLEOF
+    echo -e "${GREEN}[+]${NC} Codex CLI MCP configured"
+}
+
 # 1. Install Claude Code skill
 SKILL_DIR="$HOME/.claude/skills/openmob"
 mkdir -p "$SKILL_DIR"
@@ -100,6 +118,7 @@ fi
 CODEX_DIR="$HOME/.codex"
 if [ -d "$CODEX_DIR" ] || command -v codex &>/dev/null; then
     mkdir -p "$CODEX_DIR"
+    write_codex_config "$CODEX_DIR/config.toml"
     curl -fsSL "$BASE/.claude/skills/openmob/SKILL.md" -o "$CODEX_DIR/AGENTS.md"
     echo -e "${GREEN}[+]${NC} Codex CLI AGENTS.md installed"
 fi
@@ -108,8 +127,17 @@ fi
 GEMINI_DIR="$HOME/.gemini"
 if [ -d "$GEMINI_DIR" ] || command -v gemini &>/dev/null; then
     mkdir -p "$GEMINI_DIR"
+    configure_mcp "$GEMINI_DIR/settings.json" "Gemini CLI"
     curl -fsSL "$BASE/.claude/skills/openmob/SKILL.md" -o "$GEMINI_DIR/GEMINI.md"
     echo -e "${GREEN}[+]${NC} Gemini CLI instructions installed"
+fi
+
+# 7. Install Antigravity skill for the current project when available
+if [ -d "$PWD/.agent" ]; then
+    ANTIGRAVITY_DIR="$PWD/.agent/skills/openmob"
+    mkdir -p "$ANTIGRAVITY_DIR"
+    curl -fsSL "$BASE/.claude/skills/openmob/SKILL.md" -o "$ANTIGRAVITY_DIR/SKILL.md"
+    echo -e "${GREEN}[+]${NC} Antigravity project skill installed"
 fi
 
 echo ""

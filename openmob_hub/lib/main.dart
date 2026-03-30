@@ -105,14 +105,15 @@ Future<void> main() async {
     idb: idbAvail ? idbService : null,
     dm: deviceManager,
   );
+  recordingService = RecordingService(adbService, logService: logService);
   testRunnerService = TestRunnerService(
     actionService,
     screenshotService,
     deviceManager,
     logService,
+    recordingService: recordingService,
     uiTree: uiTreeService,
   );
-  recordingService = RecordingService(adbService, logService: logService);
   scrcpyStreamService = ScrcpyStreamService(adbService, logService: logService);
   systemCheckService = SystemCheckService(logService: logService);
   processManager = ProcessManager(logService);

@@ -53,6 +53,12 @@ After every action, call \`get_screenshot\` to confirm it worked. If the UI chan
 1. \`start_recording\` to begin capturing video
 2. Perform your actions (tap, type, swipe, etc.)
 3. \`stop_recording\` to save the video with timestamps
+
+### Run a test with automatic evidence
+1. \`run_test\` with a clear test name and ordered steps
+2. OpenMob records the device screen automatically while the test runs
+3. On completion, use the returned recording path as QA evidence
+4. On failures, keep both the saved recording and the failure screenshot
 `;
 
 const TOOLS_TEXT = `# OpenMob Tool Reference
@@ -105,7 +111,7 @@ const TOOLS_TEXT = `# OpenMob Tool Reference
 - **list_recordings** — List all recordings, optionally filtered by device.
 
 ## Testing Tools
-- **run_test** — Run a multi-step test with actions and assertions. Returns pass/fail with timing and failure screenshots.
+- **run_test** — Run a multi-step test with actions and assertions. Automatically records the device screen, then returns pass/fail with timing, failure screenshots, and recording details for QA evidence.
 `;
 
 export function registerResources(server: McpServer, hub: HubClient): void {

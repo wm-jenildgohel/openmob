@@ -1,3 +1,6 @@
+import { mkdir, copyFile, access } from "node:fs/promises";
+import path from "node:path";
+
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { HubClient } from "../../common/hub-client.js";
@@ -12,7 +15,8 @@ export function registerRunTest(server: McpServer, hub: HubClient): void {
     {
       description:
         "Run a test on the device — provide a name and a sequence of steps (tap, type, swipe, etc.) with optional checks after each step. " +
-        "Returns whether the test passed or failed, with timing and screenshots of any failures. " +
+        "Automatically records the device screen during the test and saves a renamed evidence file in the current workspace under openmob-evidence/. " +
+        "Returns whether the test passed or failed, with timing, screenshots of any failures, and the saved recording path when available. " +
         "Great for verifying login flows, form submissions, navigation, or any user journey.",
       inputSchema: {
         device_id: deviceIdSchema,
@@ -55,16 +59,73 @@ export function registerRunTest(server: McpServer, hub: HubClient): void {
           steps,
         });
         const result = await hub.post<TestResult>(`/tests/${script.id}/run`, {});
+        const savedEvidencePath = await persistRecordingEvidence(result, name);
 
         const passed = result.status === "passed";
         const summary = passed
           ? `Test "${name}" passed — all ${steps.length} steps completed successfully in ${result.duration || "?"}ms`
           : `Test "${name}" failed at step ${result.failedStep || "?"}: ${result.failureReason || "Unknown error"}`;
 
-        return createTextResponse(result, summary);
+        const evidenceSummary = savedEvidencePath
+          ? `${summary}. Recording saved to ${savedEvidencePath}`
+          : result.recording
+            ? `${summary}. Recording captured at ${result.recording.file_path}`
+            : summary;
+
+        return createTextResponse(
+          {
+            ...result,
+            saved_recording_path: savedEvidencePath,
+          },
+          evidenceSummary,
+        );
       } catch (error) {
         return createErrorResponse(error, `Could not run test "${name}" — check if the device is connected and the app is open`);
       }
     }
   );
+}
+
+async function persistRecordingEvidence(
+  result: TestResult,
+  testName: string,
+): Promise<string | undefined> {
+  const recording = result.recording;
+  if (!recording?.file_path) return undefined;
+
+  const sourcePath = recording.file_path;
+  try {
+    await access(sourcePath);
+  } catch {
+    return undefined;
+  }
+
+  const evidenceDir = path.join(process.cwd(), "openmob-evidence");
+  await mkdir(evidenceDir, { recursive: true });
+
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const safeName = sanitizeFilePart(testName);
+  const extension = path.extname(sourcePath) || `.${recording.format || "mp4"}`;
+  const targetPath = path.join(evidenceDir, `${safeName}-${timestamp}${extension}`);
+  await copyFile(sourcePath, targetPath);
+
+  const srtSource = sourcePath.replace(/\.(mkv|mp4)$/i, ".srt");
+  const srtTarget = targetPath.replace(/\.(mkv|mp4)$/i, ".srt");
+  try {
+    await access(srtSource);
+    await copyFile(srtSource, srtTarget);
+  } catch {
+    // Subtitle sidecar is optional.
+  }
+
+  return targetPath;
+}
+
+function sanitizeFilePart(value: string): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return normalized || "test-recording";
 }

@@ -142,7 +142,7 @@ tools:
 
 | Tool | What it does |
 |------|-------------|
-| `run_test` | Run multi-step test with pass/fail |
+| `run_test` | Run multi-step test with pass/fail and automatic recording evidence |
 
 Each tool is also available with a `mobile_` prefix (e.g., `mobile_tap`, `mobile_get_screenshot`).
 
@@ -272,6 +272,11 @@ Input: {
 }
 Returns: structured pass/fail with timing and failure screenshots
 ```
+
+For QA evidence:
+- `run_test` also records the device screen during the test run
+- OpenMob returns recording metadata with the result
+- MCP clients can save a renamed evidence file from the test case name for QA handoff
 
 ### Pattern 6: Wireless Device Setup (Android 11+)
 

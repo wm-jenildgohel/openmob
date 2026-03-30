@@ -123,7 +123,7 @@ Add to `.vscode/mcp.json`:
 ### Testing (1 tool)
 | Tool | What it does |
 |------|-------------|
-| `run_test` | Run multi-step test scenario |
+| `run_test` | Run multi-step test scenario with automatic recording evidence |
 
 ## How It Works
 

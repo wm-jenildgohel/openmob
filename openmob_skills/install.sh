@@ -15,6 +15,12 @@ echo ""
 
 # ─── MCP config JSON ───
 MCP_ENTRY='{"command":"npx","args":["-y","openmob-mcp"]}'
+CODEX_TOML_ENTRY='[mcp_servers.openmob]
+command = "npx"
+args = ["-y", "openmob-mcp"]
+startup_timeout_sec = 30
+'
+ANTIGRAVITY_PROJECT_DIR="${ANTIGRAVITY_PROJECT_DIR:-$PWD}"
 
 # ─── QA Skill content for agents that read instruction files ───
 QA_SKILL_CONTENT='# OpenMob — Mobile Device Control for AI Agents
@@ -56,6 +62,7 @@ NEVER act blind. Before every interaction:
 | Debug a crash | get_device_logs tag="AndroidRuntime" level="error" |
 | Clean test start | clear_app_data -> grant_permissions -> launch_app |
 | Record evidence | start_recording -> steps -> stop_recording |
+| Run test with evidence | run_test -> use returned recording path for QA artifact |
 
 ## Error Recovery
 
@@ -94,6 +101,9 @@ set_rotation 0 -> screenshot -> set_rotation 1 -> screenshot -> compare layouts
 ### Bug Documentation
 start_recording -> reproduce bug -> get_screenshot -> get_device_logs -> stop_recording
 
+### Automated QA Evidence
+run_test -> review pass/fail -> collect returned recording path -> attach recording + failure screenshot
+
 ## 38 Tools (also available with mobile_ prefix)
 
 Device Info: list_devices, get_screenshot, get_ui_tree, find_element, get_screen_size, get_orientation, list_apps, get_current_activity, get_device_logs, get_notifications, save_screenshot, wait_for_element, pair_wireless, connect_wireless
@@ -101,7 +111,7 @@ Touch & Input: tap, double_tap, long_press, type_text, swipe, press_button, go_h
 App Management: launch_app, terminate_app, install_app, uninstall_app, open_url, clear_app_data, grant_permissions
 Device Settings: set_rotation, toggle_wifi, toggle_airplane_mode
 Recording: start_recording, stop_recording, get_recording, list_recordings
-Testing: run_test
+Testing: run_test (auto-records evidence)
 
 ## Critical Rules
 
@@ -193,6 +203,22 @@ JSONEOF
   fi
 }
 
+write_codex_toml() {
+  local file="$1"
+
+  mkdir -p "$(dirname "$file")"
+
+  if [ -f "$file" ] && grep -q '\[mcp_servers\.openmob\]' "$file" 2>/dev/null; then
+    return
+  fi
+
+  if [ -f "$file" ] && [ -s "$file" ]; then
+    printf '\n%s\n' "$CODEX_TOML_ENTRY" >> "$file"
+  else
+    printf '%s\n' "$CODEX_TOML_ENTRY" > "$file"
+  fi
+}
+
 INSTALLED=0
 
 # ─── Claude Code ───
@@ -275,6 +301,8 @@ if command -v codex >/dev/null 2>&1 || [ -d "$HOME/.codex" ]; then
   echo "  [Codex CLI]"
   CODEX_DIR="$HOME/.codex"
   mkdir -p "$CODEX_DIR"
+  write_codex_toml "$CODEX_DIR/config.toml"
+  echo "    MCP config written to ~/.codex/config.toml"
   # Codex reads AGENTS.md for instructions
   AGENTS_FILE="$CODEX_DIR/AGENTS.md"
   if [ ! -f "$AGENTS_FILE" ] || ! grep -q "openmob" "$AGENTS_FILE" 2>/dev/null; then
@@ -293,6 +321,8 @@ if command -v gemini >/dev/null 2>&1 || [ -d "$HOME/.gemini" ]; then
   echo "  [Gemini CLI]"
   GEMINI_DIR="$HOME/.gemini"
   mkdir -p "$GEMINI_DIR"
+  write_mcp_json "$GEMINI_DIR/settings.json" "mcpServers"
+  echo "    MCP config written to ~/.gemini/settings.json"
   GEMINI_FILE="$GEMINI_DIR/GEMINI.md"
   if [ ! -f "$GEMINI_FILE" ] || ! grep -q "openmob" "$GEMINI_FILE" 2>/dev/null; then
     echo "" >> "$GEMINI_FILE"
@@ -305,6 +335,17 @@ if command -v gemini >/dev/null 2>&1 || [ -d "$HOME/.gemini" ]; then
   echo ""
 fi
 
+# ─── Antigravity ───
+if [ -n "${ANTIGRAVITY_PROJECT_DIR:-}" ] && [ -d "$ANTIGRAVITY_PROJECT_DIR/.agent" ]; then
+  echo "  [Antigravity]"
+  ANTIGRAVITY_SKILL_DIR="$ANTIGRAVITY_PROJECT_DIR/.agent/skills/openmob"
+  mkdir -p "$ANTIGRAVITY_SKILL_DIR"
+  echo "$QA_SKILL_CONTENT" > "$ANTIGRAVITY_SKILL_DIR/SKILL.md"
+  echo "    OpenMob skill written to $ANTIGRAVITY_SKILL_DIR/SKILL.md"
+  INSTALLED=$((INSTALLED + 1))
+  echo ""
+fi
+
 # ─── Summary ───
 echo "  ======================="
 if [ "$INSTALLED" -gt 0 ]; then
@@ -313,6 +354,9 @@ if [ "$INSTALLED" -gt 0 ]; then
   echo "  What was installed:"
   echo "    - MCP server config (38 device control tools)"
   echo "    - QA testing skill (methodology, scenarios, error recovery)"
+  if [ -d "$ANTIGRAVITY_PROJECT_DIR/.agent" ]; then
+    echo "    - Antigravity project skill in .agent/skills/openmob"
+  fi
   echo ""
   echo "  Next steps:"
   echo "    1. Start OpenMob Hub (or download from GitHub Releases)"

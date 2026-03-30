@@ -8,6 +8,7 @@ import '../models/test_script.dart';
 import 'action_service.dart';
 import 'device_manager.dart';
 import 'log_service.dart';
+import 'recording_service.dart';
 import 'screenshot_service.dart';
 import 'ui_tree_service.dart';
 
@@ -16,6 +17,7 @@ class TestRunnerService {
   final ScreenshotService _screenshotService;
   final DeviceManager _deviceManager;
   final LogService _logService;
+  final RecordingService _recordingService;
   final UiTreeService? _uiTree;
 
   TestRunnerService(
@@ -23,8 +25,10 @@ class TestRunnerService {
     this._screenshotService,
     this._deviceManager,
     this._logService, {
+    required RecordingService recordingService,
     UiTreeService? uiTree,
-  }) : _uiTree = uiTree {
+  })  : _recordingService = recordingService,
+        _uiTree = uiTree {
     _loadScriptsFromDisk();
     _loadResultsFromDisk();
   }
@@ -79,6 +83,7 @@ class TestRunnerService {
     final sw = Stopwatch()..start();
     final startedAt = DateTime.now();
     final stepResults = <StepResult>[];
+    TestRecordingEvidence? recordingEvidence;
 
     var result = TestResult(
       scriptId: script.id,
@@ -90,85 +95,109 @@ class TestRunnerService {
     _currentRun.add(result);
 
     var hasFailed = false;
+    final activeRecording = await _startEvidenceRecording(script);
 
-    for (var i = 0; i < script.steps.length; i++) {
-      final step = script.steps[i];
-      final stepSw = Stopwatch()..start();
-      String? screenshotB64;
-      Map<String, dynamic>? assertResult;
-      bool success = true;
-      String? stepError;
+    try {
+      for (var i = 0; i < script.steps.length; i++) {
+        final step = script.steps[i];
+        final stepSw = Stopwatch()..start();
+        String? screenshotB64;
+        Map<String, dynamic>? assertResult;
+        bool success = true;
+        String? stepError;
+        final stepLabel = step.description ?? step.action;
 
-      _logService.addLine(
-        'test',
-        'Step ${i + 1}/${script.steps.length}: ${step.description ?? step.action}',
-      );
+        _recordingService.addEvent(
+          script.deviceId,
+          'step_start',
+          'Step ${i + 1}: $stepLabel',
+        );
 
-      try {
-        final actionResult = await _executeAction(script.deviceId, step);
-        if (!actionResult.success) {
-          success = false;
-          stepError = actionResult.error;
-        }
-      } catch (e) {
-        success = false;
-        stepError = e.toString();
-      }
+        _logService.addLine(
+          'test',
+          'Step ${i + 1}/${script.steps.length}: $stepLabel',
+        );
 
-      // Run assertion if present and action succeeded
-      if (success && step.assertion != null) {
         try {
-          assertResult = await _runAssertion(script.deviceId, step.assertion!);
-          if (assertResult['passed'] != true) {
+          final actionResult = await _executeAction(script.deviceId, step);
+          if (!actionResult.success) {
             success = false;
-            stepError = assertResult['error'] as String? ?? 'Assertion failed';
+            stepError = actionResult.error;
           }
         } catch (e) {
           success = false;
-          stepError = 'Assertion error: $e';
+          stepError = e.toString();
         }
-      }
 
-      // Capture screenshot on failure
-      if (!success) {
-        hasFailed = true;
-        try {
-          final screenshot =
-              await _screenshotService.captureScreenshot(script.deviceId);
-          screenshotB64 = screenshot.base64;
-        } catch (_) {
-          // Screenshot capture failed -- continue without it
+        // Run assertion if present and action succeeded
+        if (success && step.assertion != null) {
+          try {
+            assertResult = await _runAssertion(script.deviceId, step.assertion!);
+            if (assertResult['passed'] != true) {
+              success = false;
+              stepError =
+                  assertResult['error'] as String? ?? 'Assertion failed';
+            }
+          } catch (e) {
+            success = false;
+            stepError = 'Assertion error: $e';
+          }
         }
-      }
 
-      stepSw.stop();
-      stepResults.add(StepResult(
-        stepIndex: i,
-        action: step.action,
-        success: success,
-        error: stepError,
-        durationMs: stepSw.elapsedMilliseconds,
-        screenshotBase64: screenshotB64,
-        assertionResult: assertResult,
-      ));
+        // Capture screenshot on failure
+        if (!success) {
+          hasFailed = true;
+          _recordingService.addEvent(
+            script.deviceId,
+            'step_failed',
+            'Step ${i + 1} failed: ${stepError ?? 'Unknown error'}',
+          );
+          try {
+            final screenshot =
+                await _screenshotService.captureScreenshot(script.deviceId);
+            screenshotB64 = screenshot.base64;
+          } catch (_) {
+            // Screenshot capture failed -- continue without it
+          }
+        } else {
+          _recordingService.addEvent(
+            script.deviceId,
+            'step_passed',
+            'Step ${i + 1} passed: $stepLabel',
+          );
+        }
 
-      // Update current run
-      result = result.copyWith(
-        steps: List.of(stepResults),
-        totalDurationMs: sw.elapsedMilliseconds,
-      );
-      _currentRun.add(result);
+        stepSw.stop();
+        stepResults.add(StepResult(
+          stepIndex: i,
+          action: step.action,
+          success: success,
+          error: stepError,
+          durationMs: stepSw.elapsedMilliseconds,
+          screenshotBase64: screenshotB64,
+          assertionResult: assertResult,
+        ));
 
-      if (!success) {
-        _logService.addLine(
-          'test',
-          'Step ${i + 1} FAILED: $stepError',
-          level: LogLevel.error,
+        // Update current run
+        result = result.copyWith(
+          steps: List.of(stepResults),
+          totalDurationMs: sw.elapsedMilliseconds,
         );
-        break;
-      }
+        _currentRun.add(result);
 
-      _logService.addLine('test', 'Step ${i + 1} PASSED');
+        if (!success) {
+          _logService.addLine(
+            'test',
+            'Step ${i + 1} FAILED: $stepError',
+            level: LogLevel.error,
+          );
+          break;
+        }
+
+        _logService.addLine('test', 'Step ${i + 1} PASSED');
+      }
+    } finally {
+      recordingEvidence = await _stopEvidenceRecording(script, activeRecording);
     }
 
     sw.stop();
@@ -176,6 +205,7 @@ class TestRunnerService {
       status: hasFailed ? TestStatus.failed : TestStatus.passed,
       totalDurationMs: sw.elapsedMilliseconds,
       completedAt: DateTime.now(),
+      recording: recordingEvidence,
     );
 
     _results.add([..._results.value, finalResult]);
@@ -525,6 +555,8 @@ class TestRunnerService {
       startedAt: startedAt,
     );
     _currentRun.add(result);
+    final activeRecording = await _startEvidenceRecording(script);
+    TestRecordingEvidence? recordingEvidence;
 
     _logService.addLine(
       'test',
@@ -534,6 +566,7 @@ class TestRunnerService {
     // Resolve project root by walking up to find pubspec.yaml
     final projectRoot = _resolveProjectRoot();
     if (projectRoot == null) {
+      recordingEvidence = await _stopEvidenceRecording(script, activeRecording);
       sw.stop();
       final failResult = result.copyWith(
         status: TestStatus.error,
@@ -548,6 +581,7 @@ class TestRunnerService {
         ],
         totalDurationMs: sw.elapsedMilliseconds,
         completedAt: DateTime.now(),
+        recording: recordingEvidence,
       );
       _results.add([..._results.value, failResult]);
       _currentRun.add(null);
@@ -573,6 +607,11 @@ class TestRunnerService {
     int exitCode = -1;
 
     try {
+      _recordingService.addEvent(
+        script.deviceId,
+        'flutter_test_start',
+        'Started flutter test: ${script.flutterTestPath}',
+      );
       final process = await Process.start(
         'flutter',
         args,
@@ -598,6 +637,13 @@ class TestRunnerService {
       exitCode = await process.exitCode;
     } catch (e) {
       outputBuffer.writeln('Process error: $e');
+      _recordingService.addEvent(
+        script.deviceId,
+        'flutter_test_error',
+        'Flutter test process error: $e',
+      );
+    } finally {
+      recordingEvidence = await _stopEvidenceRecording(script, activeRecording);
     }
 
     sw.stop();
@@ -615,6 +661,7 @@ class TestRunnerService {
       steps: [stepResult],
       totalDurationMs: sw.elapsedMilliseconds,
       completedAt: DateTime.now(),
+      recording: recordingEvidence,
     );
 
     _results.add([..._results.value, finalResult]);
@@ -642,6 +689,76 @@ class TestRunnerService {
       dir = parent;
     }
     return null;
+  }
+
+  Future<Recording?> _startEvidenceRecording(TestScript script) async {
+    if (script.deviceId.isEmpty) {
+      return null;
+    }
+
+    try {
+      final recording = await _recordingService.startRecording(
+        script.deviceId,
+        format: 'mp4',
+        maxDurationSeconds: 180,
+        includeAudio: false,
+        videoBitrate: '4M',
+      );
+      _recordingService.addEvent(
+        script.deviceId,
+        'test_start',
+        'Started test recording for "${script.name}"',
+      );
+      _logService.addLine(
+        'test',
+        'Recording QA evidence to ${recording.filePath}',
+      );
+      return recording;
+    } catch (e) {
+      _logService.addLine(
+        'test',
+        'Could not start test recording: $e',
+        level: LogLevel.warning,
+      );
+      return null;
+    }
+  }
+
+  Future<TestRecordingEvidence?> _stopEvidenceRecording(
+    TestScript script,
+    Recording? recording,
+  ) async {
+    if (recording == null) return null;
+
+    try {
+      _recordingService.addEvent(
+        script.deviceId,
+        'test_end',
+        'Finished test recording for "${script.name}"',
+      );
+      final stopped = await _recordingService.stopRecording(
+        script.deviceId,
+        recordingId: recording.id,
+      );
+      return TestRecordingEvidence(
+        id: stopped.id,
+        filePath: stopped.filePath,
+        backend: stopped.backend,
+        format: stopped.format,
+      );
+    } catch (e) {
+      _logService.addLine(
+        'test',
+        'Could not finalize test recording: $e',
+        level: LogLevel.warning,
+      );
+      return TestRecordingEvidence(
+        id: recording.id,
+        filePath: recording.filePath,
+        backend: recording.backend,
+        format: recording.format,
+      );
+    }
   }
 
   // ─── Persistence ───

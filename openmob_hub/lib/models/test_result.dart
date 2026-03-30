@@ -1,5 +1,37 @@
 enum TestStatus { passed, failed, running, error }
 
+class TestRecordingEvidence {
+  final String id;
+  final String filePath;
+  final String backend;
+  final String format;
+
+  const TestRecordingEvidence({
+    required this.id,
+    required this.filePath,
+    required this.backend,
+    required this.format,
+  });
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'file_path': filePath,
+      'backend': backend,
+      'format': format,
+    };
+  }
+
+  factory TestRecordingEvidence.fromJson(Map<String, dynamic> json) {
+    return TestRecordingEvidence(
+      id: json['id'] as String,
+      filePath: json['file_path'] as String,
+      backend: json['backend'] as String,
+      format: json['format'] as String,
+    );
+  }
+}
+
 class StepResult {
   final int stepIndex;
   final String action;
@@ -52,6 +84,7 @@ class TestResult {
   final int totalDurationMs;
   final DateTime startedAt;
   final DateTime? completedAt;
+  final TestRecordingEvidence? recording;
 
   const TestResult({
     required this.scriptId,
@@ -61,6 +94,7 @@ class TestResult {
     required this.totalDurationMs,
     required this.startedAt,
     this.completedAt,
+    this.recording,
   });
 
   int get passedCount => steps.where((s) => s.success).length;
@@ -72,6 +106,7 @@ class TestResult {
     List<StepResult>? steps,
     int? totalDurationMs,
     DateTime? completedAt,
+    TestRecordingEvidence? recording,
   }) {
     return TestResult(
       scriptId: scriptId,
@@ -81,6 +116,7 @@ class TestResult {
       totalDurationMs: totalDurationMs ?? this.totalDurationMs,
       startedAt: startedAt,
       completedAt: completedAt ?? this.completedAt,
+      recording: recording ?? this.recording,
     );
   }
 
@@ -95,6 +131,7 @@ class TestResult {
       'failed_count': failedCount,
       'started_at': startedAt.toIso8601String(),
       if (completedAt != null) 'completed_at': completedAt!.toIso8601String(),
+      if (recording != null) 'recording': recording!.toJson(),
     };
   }
 
@@ -114,6 +151,11 @@ class TestResult {
       startedAt: DateTime.parse(json['started_at'] as String),
       completedAt: json['completed_at'] != null
           ? DateTime.parse(json['completed_at'] as String)
+          : null,
+      recording: json['recording'] != null
+          ? TestRecordingEvidence.fromJson(
+              json['recording'] as Map<String, dynamic>,
+            )
           : null,
     );
   }

@@ -28,4 +28,10 @@ export interface TestResult {
   failureReason?: string;
   startedAt: string;
   completedAt?: string;
+  recording?: {
+    id: string;
+    file_path: string;
+    backend: string;
+    format: string;
+  };
 }

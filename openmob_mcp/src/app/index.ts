@@ -68,7 +68,7 @@ Tools (38):
     list_recordings          List all recordings
 
   Testing:
-    run_test                 Run multi-step test with assertions
+    run_test                 Run multi-step test with assertions and saved recording evidence
 
 Each tool is also available with a mobile_ prefix (e.g., mobile_tap).
 

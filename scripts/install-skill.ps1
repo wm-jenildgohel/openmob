@@ -12,6 +12,27 @@ Write-Host "  |     OpenMob - Skill Installer        |" -ForegroundColor Cyan
 Write-Host "  +======================================+" -ForegroundColor Cyan
 Write-Host ""
 
+function Set-CodexConfig {
+    param($ConfigPath)
+
+    $dir = Split-Path $ConfigPath -Parent
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+    if ((Test-Path $ConfigPath) -and ((Get-Content $ConfigPath -Raw) -match '\[mcp_servers\.openmob\]')) {
+        Write-Host "[+] Codex CLI MCP already configured" -ForegroundColor Green
+        return
+    }
+
+    @"
+[mcp_servers.openmob]
+command = "npx"
+args = ["-y", "openmob-mcp"]
+startup_timeout_sec = 30
+"@ | Add-Content -Path $ConfigPath -Encoding UTF8
+
+    Write-Host "[+] Codex CLI MCP configured" -ForegroundColor Green
+}
+
 # 1. Install Claude Code skill
 $skillDir = "$env:USERPROFILE\.claude\skills\openmob"
 New-Item -ItemType Directory -Force -Path $skillDir | Out-Null
@@ -86,6 +107,7 @@ if (Test-Path "$env:USERPROFILE\.windsurf") {
 $codexDir = "$env:USERPROFILE\.codex"
 if ((Test-Path $codexDir) -or (Get-Command codex -ErrorAction SilentlyContinue)) {
     New-Item -ItemType Directory -Force -Path $codexDir | Out-Null
+    Set-CodexConfig "$codexDir\config.toml"
     Invoke-WebRequest -Uri "$base/.claude/skills/openmob/SKILL.md" -OutFile "$codexDir\AGENTS.md"
     Write-Host "[+] Codex CLI AGENTS.md installed" -ForegroundColor Green
 }
@@ -94,8 +116,19 @@ if ((Test-Path $codexDir) -or (Get-Command codex -ErrorAction SilentlyContinue))
 $geminiDir = "$env:USERPROFILE\.gemini"
 if ((Test-Path $geminiDir) -or (Get-Command gemini -ErrorAction SilentlyContinue)) {
     New-Item -ItemType Directory -Force -Path $geminiDir | Out-Null
+    Set-McpConfig "$geminiDir\settings.json" "Gemini CLI"
     Invoke-WebRequest -Uri "$base/.claude/skills/openmob/SKILL.md" -OutFile "$geminiDir\GEMINI.md"
     Write-Host "[+] Gemini CLI instructions installed" -ForegroundColor Green
+}
+
+# 7. Antigravity project-local skill
+$antigravityProjectDir = if ($env:ANTIGRAVITY_PROJECT_DIR) { $env:ANTIGRAVITY_PROJECT_DIR } else { (Get-Location).Path }
+$antigravityRoot = Join-Path $antigravityProjectDir ".agent"
+if (Test-Path $antigravityRoot) {
+    $antigravitySkillDir = Join-Path $antigravityRoot "skills\openmob"
+    New-Item -ItemType Directory -Force -Path $antigravitySkillDir | Out-Null
+    Invoke-WebRequest -Uri "$base/.claude/skills/openmob/SKILL.md" -OutFile (Join-Path $antigravitySkillDir "SKILL.md")
+    Write-Host "[+] Antigravity project skill installed" -ForegroundColor Green
 }
 
 Write-Host ""

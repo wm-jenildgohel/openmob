@@ -441,7 +441,7 @@ class SystemCheckScreen extends StatelessWidget {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                             content: Text(
-                                'Skills installed to Claude Code, Windsurf, Codex, Gemini, and global')),
+                                'Skills installed to Claude Code, Windsurf, Codex, Gemini, Antigravity, and global')),
                       );
                     }
                   },
@@ -767,6 +767,8 @@ class _AiToolCard extends StatelessWidget {
         await aiToolSetupService.installCodexCli();
       case 'Gemini CLI':
         await aiToolSetupService.installGeminiCli();
+      case 'Antigravity':
+        await aiToolSetupService.installAntigravity();
     }
     // Re-detect to update UI state from disk
     await aiToolSetupService.detectAll();
@@ -778,7 +780,11 @@ class _AiToolCard extends StatelessWidget {
 
   bool _supportsSkillInstall(String toolName) {
     return switch (toolName) {
-      'Claude Code' || 'Windsurf' || 'Codex CLI' || 'Gemini CLI' => true,
+      'Claude Code' ||
+      'Windsurf' ||
+      'Codex CLI' ||
+      'Gemini CLI' ||
+      'Antigravity' => true,
       _ => false,
     };
   }

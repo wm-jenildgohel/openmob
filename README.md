@@ -104,7 +104,7 @@ curl -fsSL https://raw.githubusercontent.com/wm-jenildgohel/openmob/main/scripts
 irm https://raw.githubusercontent.com/wm-jenildgohel/openmob/main/scripts/install-skill.ps1 | iex
 ```
 
-This auto-configures Claude Desktop, Cursor, VS Code, Windsurf, Claude Code, Codex CLI, and Gemini CLI.
+This auto-configures Claude Desktop, Cursor, VS Code, Windsurf, Claude Code, Codex CLI, and Gemini CLI. If your current project already uses Antigravity, it also installs the project-local OpenMob skill into `.agent/skills/openmob/`.
 
 ### Option 1: Pre-built Binaries
 
@@ -240,8 +240,9 @@ OpenMob Hub **auto-configures your AI tools** from the System Check screen. Supp
 | Claude Code | MCP + Skill | Yes |
 | Windsurf | MCP rules | Yes |
 | VS Code (Copilot) | MCP (stdio) | Yes |
-| Codex CLI | AGENTS.md | Yes |
-| Gemini CLI | GEMINI.md | Yes |
+| Codex CLI | MCP + AGENTS.md | Yes |
+| Gemini CLI | MCP + GEMINI.md | Yes |
+| Antigravity | Project skill | Yes |
 
 <details>
 <summary>Manual MCP configuration</summary>
@@ -444,12 +445,19 @@ git clone https://github.com/wm-jenildgohel/openmob.git
 claude skill add --global openmob/.claude/skills/openmob
 ```
 
-### Codex CLI / Gemini CLI
-The Hub auto-installs instruction files to:
-- **Codex**: `~/.codex/AGENTS.md`
-- **Gemini**: `~/.gemini/GEMINI.md`
+### Codex CLI / Gemini CLI / Antigravity
+The Hub configures these paths automatically:
+- **Codex (Linux/macOS)**: `~/.codex/config.toml` and `~/.codex/AGENTS.md`
+- **Codex (Windows)**: `%USERPROFILE%\.codex\config.toml` and `%USERPROFILE%\.codex\AGENTS.md`
+- **Gemini (Linux/macOS)**: `~/.gemini/settings.json` and `~/.gemini/GEMINI.md`
+- **Gemini (Windows)**: `%USERPROFILE%\.gemini\settings.json` and `%USERPROFILE%\.gemini\GEMINI.md`
+- **Antigravity**: `<project>/.agent/skills/openmob/SKILL.md`
 
-Or manually copy the [skill content](https://github.com/wm-jenildgohel/openmob/blob/main/.claude/skills/openmob/SKILL.md) to your agent's instruction file.
+Codex and Gemini need both pieces:
+- MCP config so the tool can expose OpenMob commands
+- instruction file so the model knows when to use OpenMob well
+
+Antigravity is project-local rather than global, so OpenMob installs the skill into the current project instead of a user home directory.
 
 ### AiBridge (optional — for terminal AI agents)
 ```bash
@@ -511,8 +519,9 @@ cd openmob_hub && flutter run -d linux
 | Claude Code | MCP + Skill | Yes | Yes |
 | Windsurf | MCP rules | Yes | — |
 | VS Code (Copilot) | MCP (stdio) | Yes | — |
-| Codex CLI | AGENTS.md | Yes | Yes |
-| Gemini CLI | GEMINI.md | Yes | Yes |
+| Codex CLI | MCP + AGENTS.md | Yes | Yes |
+| Gemini CLI | MCP + GEMINI.md | Yes | Yes |
+| Antigravity | Project skill | Yes | Yes |
 
 ## Project Structure
 

@@ -31,6 +31,7 @@ class AiToolSetupService {
     results.add(await _detectWindsurf());
     results.add(await _detectCodexCli());
     results.add(await _detectGeminiCli());
+    results.add(await _detectAntigravity());
 
     _tools.add(results);
   }
@@ -215,6 +216,15 @@ class AiToolSetupService {
 
   // ─── Codex CLI ───
 
+  String get _codexConfigTomlPath {
+    final home = _homeDir;
+    if (Platform.isWindows) {
+      final userProfile = Platform.environment['USERPROFILE'] ?? '$home';
+      return '$userProfile\\.codex\\config.toml';
+    }
+    return '$home/.codex/config.toml';
+  }
+
   String get _codexAgentsPath {
     final home = _homeDir;
     if (Platform.isWindows) {
@@ -225,33 +235,34 @@ class AiToolSetupService {
   }
 
   Future<AiTool> _detectCodexCli() async {
-    final path = _codexAgentsPath;
-    final fileExists = File(path).existsSync();
-    final dirExists = Directory(File(path).parent.path).existsSync();
+    final configPath = _codexConfigTomlPath;
+    final agentsPath = _codexAgentsPath;
+    final configExists = File(configPath).existsSync();
+    final agentsExists = File(agentsPath).existsSync();
+    final dirExists = Directory(File(configPath).parent.path).existsSync();
     final binaryExists = _commandExists('codex');
-    // Detected if codex binary is installed OR the config directory exists OR we already wrote the file
-    final detected = binaryExists || dirExists || fileExists;
-    final configured = fileExists && _hasOpenMobConfig(path);
+    final detected = binaryExists || dirExists || configExists || agentsExists;
+    final configured = _hasOpenMobCodexConfig(configPath);
     return AiTool(
       name: 'Codex CLI',
       icon: 'codex',
       detected: detected,
       configured: configured,
-      configPath: path,
+      configPath: configPath,
     );
   }
 
   Future<bool> installCodexCli() async {
-    _updateTool('Codex CLI', installing: true);
-    _logService.addLine('hub', 'Installing OpenMob AGENTS.md for Codex CLI...');
     try {
-      final file = File(_codexAgentsPath);
-      await file.parent.create(recursive: true);
-      await file.writeAsString(_skillContent);
-      _logService.addLine(
-          'hub', 'OpenMob configured for Codex CLI at ${_codexAgentsPath}');
-      _updateTool('Codex CLI', installing: false, configured: true);
-      return true;
+      _updateTool('Codex CLI', installing: true);
+      final configOk = await _installCodexMcpConfig();
+      await _installCodexAgents();
+      _updateTool(
+        'Codex CLI',
+        installing: false,
+        configured: configOk,
+      );
+      return configOk;
     } catch (e) {
       _logService.addLine('hub', 'Failed to configure Codex CLI: $e',
           level: LogLevel.error);
@@ -314,6 +325,53 @@ class AiToolSetupService {
     return mcpOk;
   }
 
+  // ─── Antigravity ───
+
+  String get _antigravityProjectRoot {
+    final fromEnv = Platform.environment['ANTIGRAVITY_PROJECT_DIR'];
+    if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+    return Directory.current.path;
+  }
+
+  String get _antigravitySkillPath {
+    final sep = Platform.pathSeparator;
+    return '$_antigravityProjectRoot${sep}.agent${sep}skills${sep}openmob${sep}SKILL.md';
+  }
+
+  Future<AiTool> _detectAntigravity() async {
+    final path = _antigravitySkillPath;
+    final detected = _commandExists('antigravity') ||
+        Directory('$_antigravityProjectRoot${Platform.pathSeparator}.agent')
+            .existsSync() ||
+        File(path).existsSync();
+    final configured = File(path).existsSync() && _hasOpenMobConfig(path);
+    return AiTool(
+      name: 'Antigravity',
+      icon: 'antigravity',
+      detected: detected,
+      configured: configured,
+      configPath: path,
+    );
+  }
+
+  Future<bool> installAntigravity() async {
+    _updateTool('Antigravity', installing: true);
+    try {
+      final skillOk = await _installAntigravitySkill();
+      _updateTool(
+        'Antigravity',
+        installing: false,
+        configured: skillOk,
+      );
+      return skillOk;
+    } catch (e) {
+      _logService.addLine('hub', 'Failed to configure Antigravity: $e',
+          level: LogLevel.error);
+      _updateTool('Antigravity', installing: false);
+      return false;
+    }
+  }
+
   // ─── Install All ───
 
   Future<void> installAll() async {
@@ -341,6 +399,8 @@ class AiToolSetupService {
             await installVSCode();
           case 'Windsurf':
             await installWindsurf();
+          case 'Antigravity':
+            await installAntigravity();
         }
       }
     }
@@ -378,6 +438,8 @@ class AiToolSetupService {
           await _installCodexAgents();
         case 'Gemini CLI':
           await _installGeminiInstructions();
+        case 'Antigravity':
+          await _installAntigravitySkill();
         default:
           _logService.addLine(
             'hub',
@@ -405,6 +467,9 @@ class AiToolSetupService {
 
     // Install Gemini GEMINI.md
     await _installGeminiInstructions();
+
+    // Install Antigravity project-local skill
+    await _installAntigravitySkill();
 
     // Install to global location for any tool
     await _installGlobalSkill();
@@ -445,6 +510,23 @@ class AiToolSetupService {
     } catch (e) {
       _logService.addLine('hub', 'Codex AGENTS.md install failed: $e',
           level: LogLevel.error);
+    }
+  }
+
+  Future<bool> _installAntigravitySkill() async {
+    try {
+      final file = File(_antigravitySkillPath);
+      await file.parent.create(recursive: true);
+      await file.writeAsString(_skillContent);
+      _logService.addLine(
+        'hub',
+        'Installed Antigravity skill to $_antigravitySkillPath',
+      );
+      return true;
+    } catch (e) {
+      _logService.addLine('hub', 'Antigravity skill install failed: $e',
+          level: LogLevel.error);
+      return false;
     }
   }
 
@@ -699,12 +781,64 @@ When reporting a bug: what you did, what happened, what should have happened, an
     }
   }
 
+  Future<bool> _installCodexMcpConfig() async {
+    final configPath = _codexConfigTomlPath;
+    _logService.addLine(
+      'hub',
+      'Installing OpenMob MCP config for Codex CLI...',
+    );
+
+    try {
+      final file = File(configPath);
+      await file.parent.create(recursive: true);
+
+      var existing = '';
+      if (file.existsSync()) {
+        existing = await file.readAsString();
+      }
+
+      const block = '''
+[mcp_servers.openmob]
+command = "npx"
+args = ["-y", "openmob-mcp"]
+startup_timeout_sec = 30
+''';
+
+      final trimmed = existing.trimRight();
+      final updated = _hasOpenMobCodexConfig(configPath)
+          ? existing
+          : trimmed.isEmpty
+              ? block
+              : '$trimmed\n\n$block';
+
+      await file.writeAsString(updated);
+      _logService.addLine(
+        'hub',
+        'OpenMob configured for Codex CLI at $configPath',
+      );
+      return true;
+    } catch (e) {
+      _logService.addLine('hub', 'Failed to configure Codex MCP: $e',
+          level: LogLevel.error);
+      return false;
+    }
+  }
+
   // ─── Helpers ───
 
   bool _hasOpenMobConfig(String configPath) {
     try {
       final content = File(configPath).readAsStringSync();
       return content.toLowerCase().contains('openmob');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool _hasOpenMobCodexConfig(String configPath) {
+    try {
+      final content = File(configPath).readAsStringSync();
+      return content.contains('[mcp_servers.openmob]');
     } catch (_) {
       return false;
     }
