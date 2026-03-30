@@ -112,18 +112,22 @@ Download from [Releases](https://github.com/wm-jenildgohel/openmob/releases):
 
 **Linux:**
 ```bash
-tar xzf openmob-linux-x64.tar.gz
-cd openmob-linux-x64
-./openmob_hub
+chmod +x OpenMob-<version>-x86_64.AppImage
+./OpenMob-<version>-x86_64.AppImage
 ```
 
 **Windows:**
 ```
-Extract openmob-windows-x64.zip
-Double-click openmob_hub.exe
+Run OpenMob-Setup-<version>-x64.exe
 ```
 
 The app auto-detects missing tools and installs them. Connect an Android device via USB and it appears automatically.
+
+For production-style in-app updates, use these packaged builds:
+- Windows: installer build
+- Linux: AppImage build
+
+The portable zip is still useful for manual runs, but it is not the primary auto-update path.
 
 ### Option 2: Build from Source
 
@@ -145,7 +149,16 @@ All tools stored in `~/.openmob/tools/` — no admin/sudo required.
 
 ### Auto-Update
 
-The Hub checks for updates on startup and can download + install new versions automatically from GitHub Releases. The app restarts itself after updating.
+The Hub checks for updates on startup and can install new versions from GitHub Releases without sending users to GitHub.
+
+Current packaged update flow:
+- Windows: Hub downloads the latest installer, hands off to the bundled `openmob-updater`, closes, installs the new build, and relaunches
+- Linux: Hub downloads the latest AppImage, hands off to the bundled `openmob-updater`, swaps the current AppImage, and relaunches
+
+Notes:
+- Linux auto-update only works when Hub is running from the packaged AppImage build
+- Development builds and unpacked binaries are not the supported auto-update target
+- Updates replace the packaged OpenMob app bundle, so Hub and bundled components move together as one release
 
 ### Changelog
 
@@ -289,7 +302,7 @@ The brain. Manages devices, runs the HTTP API, provides the desktop UI.
 - **Auto-discovers** Android devices (USB/WiFi/emulator) and iOS Simulators
 - **Desktop UI** — device list, live screen preview, process controls, log viewer, test runner, system check
 - **Auto-installer** — detects and installs missing tools, configures AI integrations
-- **Auto-updater** — checks GitHub Releases, downloads + replaces + relaunches
+- **Auto-updater** — uses the bundled external updater for packaged Windows and Linux releases
 - **Tech**: Flutter, Dart, shelf HTTP server, rxdart state management
 
 ### 2. MCP Server — TypeScript (`openmob_mcp/`)
@@ -313,6 +326,14 @@ Optional. Wraps terminal AI agents with context injection.
 - **Idle detection** — regex-based, built-in patterns for 3 major agents
 - **Cross-platform** — works on Linux, macOS, Windows (ConPTY)
 - **Tech**: Rust, portable-pty, axum, tokio, clap
+
+### 4. Updater Helper — Rust CLI (`openmob_updater/`)
+
+Packaged with release builds. Applies updates after Hub exits so the running app does not try to overwrite itself.
+
+- **Windows** — runs the latest OpenMob installer silently, then relaunches Hub
+- **Linux** — swaps the current AppImage with the downloaded AppImage, then relaunches Hub
+- **Tech**: Rust, clap
 
 ## API Reference
 
@@ -478,8 +499,8 @@ cd openmob_hub && flutter run -d linux
 ### Hub Desktop App
 | OS | Status |
 |----|--------|
-| Linux (x64) | Pre-built binary |
-| Windows (x64) | Pre-built binary |
+| Linux (x64) | AppImage |
+| Windows (x64) | Installer + portable zip |
 | macOS | Build from source |
 
 ### AI Tool Integration
