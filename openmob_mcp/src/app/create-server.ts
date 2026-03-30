@@ -139,7 +139,7 @@ export function createServer(): McpServer {
   return new McpServer(
     {
       name: "openmob",
-      version: "0.0.11",
+      version: "0.0.12",
     },
     {
       instructions: INSTRUCTIONS,
