@@ -25,6 +25,29 @@ mkdir -p "$APPDIR/usr/bin"
 # Copy the ENTIRE Flutter bundle as-is (preserves relative paths)
 cp -r "$HUB_DIR"/* "$APPDIR/usr/bin/"
 
+# Bundle libstdc++ and libgcc_s for broad Linux compatibility.
+# media_kit_video_plugin.so requires GLIBCXX_3.4.32 (GCC 13); older
+# distros (Ubuntu 20.04 / 22.04) ship an older libstdc++, which causes:
+#   libstdc++.so.6: version 'GLIBCXX_3.4.32' not found
+# AppRun already exports LD_LIBRARY_PATH="${BUNDLE}/lib:...", so the
+# bundled libraries take precedence over the system versions at runtime.
+mkdir -p "$APPDIR/usr/bin/lib"
+echo "Bundling libstdc++ for compatibility..."
+LIBSTDCPP=$(ldconfig -p | awk '/libstdc\+\+\.so\.6 .* x86-64/{print $NF; exit}')
+if [ -n "$LIBSTDCPP" ]; then
+    cp -L "$LIBSTDCPP" "$APPDIR/usr/bin/lib/libstdc++.so.6"
+    echo "  Bundled libstdc++: $LIBSTDCPP"
+else
+    echo "  Warning: libstdc++.so.6 not found via ldconfig — skipping"
+fi
+LIBGCC=$(ldconfig -p | awk '/libgcc_s\.so\.1 .* x86-64/{print $NF; exit}')
+if [ -n "$LIBGCC" ]; then
+    cp -L "$LIBGCC" "$APPDIR/usr/bin/lib/libgcc_s.so.1"
+    echo "  Bundled libgcc_s:  $LIBGCC"
+else
+    echo "  Warning: libgcc_s.so.1 not found via ldconfig — skipping"
+fi
+
 # Copy companion binaries into the same directory
 cp "$MCP_BIN" "$APPDIR/usr/bin/openmob-mcp"
 cp "$BRIDGE_BIN" "$APPDIR/usr/bin/aibridge"

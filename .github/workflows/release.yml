@@ -492,6 +492,13 @@ jobs:
           name: updater-linux-x64
           path: artifacts/updater-linux/
 
+      - name: Install GCC 13 runtime (provides GLIBCXX_3.4.32 for bundling)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libstdc++6 gcc-13 g++-13 2>/dev/null || \
+            sudo apt-get install -y libstdc++6
+          sudo ldconfig
+
       - name: Build AppImage
         run: |
           VERSION="${{ needs.set-version.outputs.version_clean }}"
