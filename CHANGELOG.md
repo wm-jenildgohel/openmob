@@ -2,6 +2,32 @@
 
 All notable changes to OpenMob are documented here.
 
+## [v0.0.13] - 2026-03-31
+
+### Added
+
+- Implement automatic recording evidence for run_test
+- package updater in release artifacts
+- orchestrate safe hub-initiated updates
+- add external openmob updater helper
+
+### Fixed
+
+- bundle libstdc++ in AppImage to resolve GLIBCXX_3.4.32 error
+
+### Docs
+
+- align README with packaged updater flow
+- record updater migration task summary
+
+### Maintenance
+
+- stop tracking updater build artifacts
+
+### Other
+
+- Merge pull request #1 from wm-jenildgohel/fix/linux-appimage-glibcxx-compat
+
 ## [v0.0.12] - 2026-03-30
 
 ### Fixed
